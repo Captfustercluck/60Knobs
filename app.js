@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=4c135f5e6c')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=1f850515a1')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], Y = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -82,7 +82,7 @@ function buildBox() {
     h += `<g class="enc" id="enc${i}" role="slider" tabindex="0" aria-label="Encoder ${i + 1}" aria-valuenow="0" transform="translate(${x} 55.5)"><circle r="10" fill="transparent"/>${cap(8, 'pe' + i)}</g>`;
     for (const j of [i, i + 4]) h += button('bank' + j, x, j < 4 ? 82.5 : 102, 6, ABC[j], 'Bank ' + ABC[j]);
   }
-  [['voicesB', 'Voices', 'Voices: tune them with the top four rows'], ['soundsB', 'Sounds', 'Sounds'], ['modeB', 'Mode', 'Mode: drone or LXR']]
+  [['voicesB', 'Voices', 'Voices: tune them with the top four rows'], ['presetsB', 'Presets', 'Presets: load and save'], ['modeB', 'Mode', 'Mode: drone or LXR']]
     .forEach(([id, t, name], i) => h += button(id, 18 + i * 32, 123.5, 6, t, name));
   s.innerHTML = h; shown = '';
 }
@@ -128,8 +128,8 @@ function oled() {
     bar(14, 96, 508, 18, N(4, 0), wait ? '#77727a' : tint);
     if (wait) { g.fillStyle = '#fff'; g.fillRect(12 + 508 * N(3, 0) / 1000, 88, 5, 34); T(`Turn ${N(3, 0) < N(4, 0) ? 'right' : 'left'} to take over`, 14, 148, 24, '#fff'); }
   } else if (mode === 3) {
-    said = 'Sounds';
-    T('Sounds', 14, 34, 26, '#fff', 'left', 600);
+    said = 'Presets';
+    T('Presets', 14, 34, 26, '#fff', 'left', 600);
     for (let i = 0; i < 16; i++) { const x = 14 + i % 8 * 64, y = 48 + (i >> 3) * 50, on = i === N(6, 0), full = N(7, i);
       g.fillStyle = on ? '#fff' : full ? '#4a464d' : '#1d1b1f'; g.fillRect(x, y, 58, 43); T(i + 1, x + 29, y + 31, 25, on ? '#000' : full ? '#fff' : '#8b858e', 'center', 600); }
   } else {
@@ -168,7 +168,7 @@ function draw() {
   ui.look();
   const chosen = lxr ? -1 : ui.number(1, 0);
   for (let b = 0; b < 8; b++) document.querySelector(`#bank${b} .cap`).setAttribute('fill', b === chosen ? COLOR[b] : '#e9e4dd');
-  document.querySelector('#soundsB .cap').setAttribute('fill', !lxr && ui.number(0, 0) === 3 ? INK : '#e9e4dd');
+  document.querySelector('#presetsB .cap').setAttribute('fill', !lxr && ui.number(0, 0) === 3 ? INK : '#e9e4dd');
   document.querySelector('#voicesB .cap').setAttribute('fill', !lxr && ui.number(0, 0) === 2 ? INK : '#e9e4dd');
   document.querySelector('#modeB .cap').setAttribute('fill', lxr ? INK : '#e9e4dd');
   oled();
@@ -223,7 +223,7 @@ $('full').hidden = !document.fullscreenEnabled;
 $('full').onclick = () => { $('menu').close(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape'))).catch(() => {}); };
 let sure = 0;
 $('erase').onclick = () => {
-  if (Date.now() - sure > 4000) { sure = Date.now(); $('erase').textContent = 'Press again to erase all 16'; setTimeout(() => $('erase').textContent = 'Erase my saved sounds', 4000); return; }
+  if (Date.now() - sure > 4000) { sure = Date.now(); $('erase').textContent = 'Press again to erase all 16'; setTimeout(() => $('erase').textContent = 'Erase my presets', 4000); return; }
   sure = 0; bytes(ui.store(), ui.storeSize()).fill(0); changed(); $('erase').textContent = 'Erased';
 };
 
@@ -253,7 +253,7 @@ function push(i) { if (!lxr) { ui.push(i, now()); changed(); } }
 function press(id) {
   if (id === 'modeB') return setMode(!lxr);
   if (lxr) return;
-  if (id === 'soundsB') ui.soundsButton(now()); else if (id === 'voicesB') ui.voicesButton(now()); else ui.bankButton(+id[4], now());
+  if (id === 'presetsB') ui.presetsButton(now()); else if (id === 'voicesB') ui.voicesButton(now()); else ui.bankButton(+id[4], now());
   changed();
 }
 
@@ -303,7 +303,7 @@ listen('keydown', e => {
 });
 $('reset').onclick = () => {
   if (lxr) setMode(false);
-  const home = () => { ui.look(); const m = ui.number(0, 0); if (m === 2) ui.voicesButton(now()); if (m === 3) ui.soundsButton(now()); if (m === 1) ui.bankButton(ui.number(1, 0), now()); };
+  const home = () => { ui.look(); const m = ui.number(0, 0); if (m === 2) ui.voicesButton(now()); if (m === 3) ui.presetsButton(now()); if (m === 1) ui.bankButton(ui.number(1, 0), now()); };
   home();
   for (let b = 0; b < 8; b++) if (ui.number(9, b)) { ui.bankButton(b, now()); ui.push(3, now()); home(); }
   const set = () => { bytes(ui.patchBuffer(), factory.length).set(factory); ui.restore(); };

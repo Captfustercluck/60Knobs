@@ -89,7 +89,7 @@ dl{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:7px 18
 <h3><span>A bank's own settings</span></h3><p>Press a letter to open a bank, and again to leave it.</p>
 <dl><dt>Osc</dt><dd>Sine, square or saw.</dd><dt>Echo</dt><dd>How much of this bank goes to the tape.</dd><dt>Width</dt><dd>How far apart the voices sit, left to right.</dd><dt>Mute</dt><dd>Push to silence the bank, and again to bring it back.</dd></dl>
 <h3><span>The orange dots</span></h3><p>When a knob starts doing another job, it may stand somewhere else than the stored setting. The dot marks that setting. Turn the knob to it and it takes over, so nothing jumps.</p>
-<h3><span>Sounds</span></h3><p>Press <b>Sounds</b>. Turn the first encoder to choose one of 16 places and push it to load. Push the second to save, twice to replace a sound. Push the third to make the sound match where the knobs stand.</p>
+<h3><span>Presets</span></h3><p>Press <b>Presets</b>. Turn the first encoder to choose one of 16 places and push it to load. Push the second to save, twice to replace a preset. Push the third to make the sound match where the knobs stand. A preset holds everything except the volume.</p>
 <h3><span>LXR mode</span></h3><p><b>Mode</b> swaps the faceplate, and the knobs then control a Sonic Potions LXR drum machine. The drone plays on. This page only shows the MIDI numbers; it sends nothing.</p>
 <h3><span>On a computer</span></h3><p>Hold <b>Shift</b> to turn a knob finely. With the keyboard: Tab moves between the controls, the arrows turn them, Enter pushes.</p></dialog>
 
@@ -97,13 +97,13 @@ dl{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:7px 18
 <div class="line"><button data-open="help">How to play</button><button data-open="state">What works so far</button><button id="full" hidden>Full screen</button></div>
 <h3><span><label for="size">Size</label></span></h3><div class="line"><select id="size"><option value="fit">fit the window</option><option value="real">about actual size</option></select></div><p class="small" id="scale"></p>
 <h3><span>Start over</span></h3><div class="line"><button id="reset">Go back to the first sound</button></div>
-<h3><span>Saved sounds</span></h3><p class="small">The sounds you save stay in this browser, on this device.</p><div class="line"><button id="erase">Erase my saved sounds</button></div>
+<h3><span>Your presets</span></h3><p class="small">The presets you save stay in this browser, on this device.</p><div class="line"><button id="erase">Erase my presets</button></div>
 <h3><span>About</span></h3><p class="small">An independent project that puts a drone synth into the 60 Knobs, a MIDI controller for the LXR drum machine. It is not made or endorsed by <a href="https://bastl-instruments.com/" target="_blank" rel="noopener">Bastl Instruments</a>. The panel follows <a href="https://github.com/bastl-instruments/60knobs" target="_blank" rel="noopener">Bastl's 60 Knobs files</a>, used under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>; this version of it is shared under the same license.</p></dialog>
 
 <dialog class="sheet" id="state" aria-labelledby="stateT"><div class="top stipple"><h2 id="stateT">What works so far</h2><button data-close>Done</button></div>
 <p>This is a work in progress. The page runs the sound and control code written for the hardware.</p>
-<h3><span>Working</span></h3><ul><li>32 voices in eight banks, with sine, square and saw</li><li>28 scales</li><li>Tape echo, reverb and slow motion</li><li>Saving 16 sounds in the browser</li><li>This page in Chrome on a computer, and in its simulated phone held sideways</li></ul>
+<h3><span>Working</span></h3><ul><li>32 voices in eight banks, with sine, square and saw</li><li>28 scales</li><li>Tape echo, reverb and slow motion</li><li>Saving 16 presets in the browser</li><li>This page in Chrome on a computer, and in its simulated phone held sideways</li></ul>
 <h3><span>Not tested yet</span></h3><ul><li>Real phones and tablets, Safari and Firefox</li><li>The code on the hardware itself</li></ul>
 <h3><span>Planned</span></h3><ul><li>The hardware: a 60 Knobs with a new computer inside. It is not built yet.</li><li>The display and its controls go in a small desktop box of their own.</li></ul>
 <h3><span>How exact the picture is</span></h3><p>The panel's size, holes and print positions come from Bastl's drawings, and the slim knobs from its photos. The Bastl name and the small face drawing are left out. The display and its controls are laid out for the screen. The drone faceplate is a proposal.</p></dialog>
-<script type="module" src="app.js?v=4c135f5e6c"></script></body></html>
+<script type="module" src="app.js?v=1f850515a1"></script></body></html>
