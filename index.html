@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>60 Knobs drone mode</title>
+<meta name="description" content="A 40-voice drone synth with 60 knobs, to play in the browser.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#dad6d0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="60 Knobs">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&display=swap">
+<style>
+:root{--bg:#f4f1ec;--deep:#dad6d0;--ink:#1b1518;--soft:#574f53;--mark:#d9481f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);color-scheme:light;font:500 17px/1.5 Jost,Futura,"Century Gothic",sans-serif;overflow:hidden}
+h2{font-size:26px;line-height:1.1;font-weight:600;margin:0;text-transform:uppercase;letter-spacing:.05em}
+/* a black tag, with the frame line running on from it */
+h3{display:flex;align-items:center;font-size:15px;line-height:1.2;font-weight:600;margin:28px 0 12px;text-transform:uppercase;letter-spacing:.06em}
+h3>span{background:var(--ink);color:#fff;padding:5px 10px}h3::after{content:"";flex:1;height:3px;border-radius:0 3px 3px 0;background:var(--ink)}
+.stipple{background:var(--bg) var(--flecks,none);border:3px solid var(--ink)}
+p{margin:0 0 10px}.small{color:var(--soft);font-size:16px}a{color:inherit}
+button,select{font:600 15px Jost,Futura,sans-serif;text-transform:uppercase;letter-spacing:.05em;min-height:44px;padding:0 16px;border-radius:22px;border:3px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.go,button[aria-pressed=true]{background:var(--ink);color:#fff}
+button.link{border:0;padding:0;text-decoration:underline;background:none}
+:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{height:100%;height:100dvh;display:flex;flex-direction:column;padding:0 max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));overflow:auto}
+header>*{white-space:nowrap}header{display:flex;gap:10px;align-items:center;padding:10px 0;flex:none}
+h1{font-size:20px;font-weight:600;margin:0 auto 0 0;line-height:1.1;text-transform:uppercase;letter-spacing:.05em}
+#band{flex:none;border-radius:34px;margin-bottom:12px;padding:8px}
+#zoom{display:block;margin:auto;width:min(100%,500px,calc(28dvh*536/240));background:#000;border:8px solid #000;border-radius:26px}
+#wrap{flex:1 1 0;min-height:280px;overflow:hidden}#wrap.real{overflow:auto}
+#unit{display:block;width:100%;height:100%;margin:auto;user-select:none;-webkit-user-select:none;font-family:Jost,Futura,sans-serif;font-weight:500}
+#unit.real{width:var(--mm);height:auto;max-width:none}
+#unit text{pointer-events:none}
+[data-k],.enc,.btn{cursor:grab;touch-action:none;outline:none}.btn{cursor:pointer}
+[data-k]:focus-visible .cap,.enc:focus-visible .cap,.btn:focus-visible .cap{stroke:var(--mark);stroke-width:1}
+@media(max-width:520px){header{gap:5px}header button{padding:0 9px;font-size:13px;flex:1}h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
+</style>
+<main><header><h1>60 Knobs drone</h1><button id="sound" aria-pressed="false">Sound on</button><button data-open="help">How to play</button><button data-open="menu">Settings</button></header>
+<div id="band" class="stipple"><canvas id="zoom" width="536" height="240" role="img" aria-label="Display"></canvas></div>
+<div id="wrap"><svg id="unit" role="group" aria-label="60 Knobs panel and control box"></svg></div></main>
+<style>
+dialog{border:0;color:var(--ink);background:var(--bg);padding:0}dialog::backdrop{background:#1b1518b8}
+#cover{width:min(460px,calc(100% - 24px));border-radius:44px;padding:30px;text-align:center}
+#cover>div{background:var(--bg);border:3px solid var(--ink);border-radius:26px;padding:24px 22px}#cover h2{margin-bottom:10px}
+#cover .go{width:100%;margin:8px 0 14px;min-height:54px;border-radius:27px;font-size:18px}
+.sheet{width:min(600px,100%);height:100%;max-height:none;margin:0 auto;padding:0 22px 40px;overflow:auto;border:solid var(--ink);border-width:0 3px}
+.top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -22px 18px;padding:12px 16px;border-width:0 0 3px}.top h2{background:var(--bg);border:3px solid var(--ink);border-radius:24px;padding:7px 18px}
+ol,ul{margin:0 0 10px;padding-left:22px}li{padding:3px 0}
+dl{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:7px 18px;margin:8px 0}dt{font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:15px;line-height:1.7}dd{margin:0}
+.line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:8px 0}
+</style>
+<dialog id="cover" class="stipple" aria-labelledby="name"><div>
+<h2 id="name">60 Knobs drone</h2>
+<p>A 40-voice drone synth for the <a href="https://bastl-instruments.com/" target="_blank" rel="noopener">Bastl Instruments</a> 60 Knobs.</p>
+<button class="go" id="on" autofocus>Start</button>
+<p class="small" id="note" role="status">Turn your sound up. Headphones suit the low notes.</p>
+<p class="small">An independent project, not made or endorsed by Bastl Instruments.</p>
+<button class="link" data-open="state">What works so far</button></div></dialog>
+
+<dialog class="sheet" id="help" aria-labelledby="helpT"><div class="top stipple"><h2 id="helpT">How to play</h2><button data-close>Done</button></div>
+<h3><span>Start here</span></h3><ol><li>Drag a knob up or down, or scroll over it. The knobs in the speckled frames are the <b>levels</b> of the 40 voices.</li><li>Fade voices in and out to build the drone.</li><li>Turn a bank's <b>pitch</b> and <b>spread</b> to change its notes.</li><li>Press <b>A, B, C</b> or <b>D</b> on the box to work on that bank. Turn an encoder by dragging it; click it to push.</li></ol>
+<h3><span>Shaping knobs</span></h3><p>Four banks, A to D, have ten voices each. The black tags show which five shaping knobs belong to which bank.</p>
+<dl><dt>Pitch</dt><dd>The root note.</dd><dt>Spread</dt><dd>From unison to detuned, then octaves, fifths and harmonics.</dd><dt>Shape</dt><dd>Brightens a sine, narrows a square, or adds an octave to a saw.</dd><dt>Filter</dt><dd>From dark to open.</dd><dt>Motion</dt><dd>Slow drift, different for each voice.</dd></dl>
+<h3><span>The box: a bank</span></h3><p>Press a letter to open a bank, and again to leave it.</p>
+<dl><dt>Knobs</dt><dd>What the bank's ten voice knobs do: level, fine tuning, pan or oscillator. Push for level.</dd><dt>Osc</dt><dd>Sine, square or saw for the whole bank. With Knobs on Osc, single voices can differ.</dd><dt>Bank</dt><dd>The level of the whole bank. Push to mute it.</dd><dt>Volume</dt><dd>Always on the last encoder.</dd></dl>
+<h3><span>The box: no bank open</span></h3><dl><dt>Delay</dt><dd>Push to step to its time and repeats.</dd><dt>Reverb</dt><dd>Push for its length.</dd><dt>Tune</dt><dd>The whole synth, up to a semitone. Push to go back to zero.</dd></dl>
+<h3><span>The orange dots</span></h3><p>When a knob starts doing another job, it may stand somewhere else than the stored setting. The dot marks that setting. Turn the knob to it and it takes over, so nothing jumps.</p>
+<h3><span>Sounds</span></h3><p>Press <b>Sounds</b>. Turn the first encoder to choose one of 16 places and push it to load. Push the second to save, twice to replace a sound. Push the third to make the sound match where the knobs stand.</p>
+<h3><span>LXR mode</span></h3><p><b>Mode</b> swaps the faceplate, and the knobs then control a Sonic Potions LXR drum machine. The drone plays on. This page only shows the MIDI numbers; it sends nothing.</p>
+<h3><span>On a computer</span></h3><p>Hold <b>Shift</b> to turn a knob finely. With the keyboard: Tab moves between the controls, the arrows turn them, Enter pushes.</p></dialog>
+
+<dialog class="sheet" id="menu" aria-labelledby="menuT"><div class="top stipple"><h2 id="menuT">Settings</h2><button data-close>Done</button></div>
+<div class="line"><button data-open="help">How to play</button><button data-open="state">What works so far</button><button id="full" hidden>Full screen</button></div>
+<h3><span><label for="size">Size</label></span></h3><div class="line"><select id="size"><option value="fit">fit the window</option><option value="real">about actual size</option></select></div><p class="small" id="scale"></p>
+<h3><span>Start over</span></h3><div class="line"><button id="reset">Go back to the first sound</button></div>
+<h3><span>Saved sounds</span></h3><p class="small">The sounds you save stay in this browser, on this device.</p><div class="line"><button id="erase">Erase my saved sounds</button></div>
+<h3><span>About</span></h3><p class="small">An independent project that puts a drone synth into the 60 Knobs, a MIDI controller for the LXR drum machine. It is not made or endorsed by Bastl Instruments. The panel follows <a href="https://github.com/bastl-instruments/60knobs" target="_blank" rel="noopener">Bastl's 60 Knobs files</a>, used under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>; this version of it is shared under the same license.</p></dialog>
+
+<dialog class="sheet" id="state" aria-labelledby="stateT"><div class="top stipple"><h2 id="stateT">What works so far</h2><button data-close>Done</button></div>
+<p>This is a work in progress. The page runs the sound and control code written for the hardware.</p>
+<h3><span>Working</span></h3><ul><li>40 voices in four banks, with sine, square and saw</li><li>Delay, reverb and slow motion</li><li>Saving 16 sounds in the browser</li><li>This page in Chrome on a computer</li></ul>
+<h3><span>Not tested yet</span></h3><ul><li>Phones and tablets, Safari and Firefox</li><li>The code on the hardware itself</li></ul>
+<h3><span>Planned</span></h3><ul><li>The hardware: a 60 Knobs with a new computer inside. It is not built yet.</li><li>A desktop box with the display, encoders and buttons, tilted toward the player:</li></ul>
+<svg viewBox="-6 -12 170 94" role="img" aria-label="Side view of the box: 140 mm deep, 76 mm high at the back, 28 mm at the front, with a 30 degree face" style="width:100%;max-width:420px;font-family:Jost,Futura,sans-serif;font-weight:500"><path d="M0 76.2V48.3L83.6 0H139.7V76.2Z" fill="#f4f1ec" stroke="#1b1518" stroke-width="1.6"/><path d="M0 48.3L83.6 0" stroke="#1b1518" stroke-width="2"/><g transform="translate(0 48.3) rotate(-30)"><rect x="19" y="-6" width="9" height="5" rx="1" fill="#1b1518"/><rect x="41.5" y="-16" width="14" height="15" rx="1.5" fill="#1b1518"/><rect x="64" y="-2.4" width="24" height="2.4" fill="#fff" stroke="#1b1518" stroke-width=".8"/></g><path d="M139.7 56h7c8 0 6 14 17 14" fill="none" stroke="#0a0709" stroke-width="4"/><g fill="#1b1518" font-size="6"><text x="70" y="70" text-anchor="middle">140 mm deep</text><text x="4" y="66">28 mm</text><text x="136" y="40" text-anchor="end">76 mm</text><text x="24" y="52">30° face</text></g></svg>
+<h3><span>How exact the picture is</span></h3><p>The panel's size, holes and print positions come from Bastl's drawings, and the slim knobs from its photos. The Bastl name and the small face drawing are left out. The box is drawn to the size of a small Hammond sloped case. The drone faceplate and the box layout are proposals.</p></dialog>
+<script type="module" src="app.js?v=c32591ee88"></script></body></html>
