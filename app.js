@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=7b0a70c071')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=4c135f5e6c')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], Y = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -76,13 +76,14 @@ function buildBox() {
   const s = $('box');
   s.setAttribute('viewBox', '0 0 100 135');
   let h = '<rect width="100" height="44.8" rx="4" fill="#000"/><image id="oled" x="2" y=".9" width="96" height="43"/>';
+  h += `<path d="M7.5 70.3H92.5" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` + tag(50, 70.3, 31, 'BANK SELECT');
   for (let i = 0; i < 4; i++) {
     const x = 13.5 + i * 24.3;
-    h += `<g class="enc" id="enc${i}" role="slider" tabindex="0" aria-label="Encoder ${i + 1}" aria-valuenow="0" transform="translate(${x} 57)"><circle r="10" fill="transparent"/>${cap(8, 'pe' + i)}</g>`;
-    for (const j of [i, i + 4]) h += button('bank' + j, x, j < 4 ? 76 : 96, 6, ABC[j], 'Bank ' + ABC[j]);
+    h += `<g class="enc" id="enc${i}" role="slider" tabindex="0" aria-label="Encoder ${i + 1}" aria-valuenow="0" transform="translate(${x} 55.5)"><circle r="10" fill="transparent"/>${cap(8, 'pe' + i)}</g>`;
+    for (const j of [i, i + 4]) h += button('bank' + j, x, j < 4 ? 82.5 : 102, 6, ABC[j], 'Bank ' + ABC[j]);
   }
   [['voicesB', 'Voices', 'Voices: tune them with the top four rows'], ['soundsB', 'Sounds', 'Sounds'], ['modeB', 'Mode', 'Mode: drone or LXR']]
-    .forEach(([id, t, name], i) => h += button(id, 18 + i * 32, 119, 6, t, name));
+    .forEach(([id, t, name], i) => h += button(id, 18 + i * 32, 123.5, 6, t, name));
   s.innerHTML = h; shown = '';
 }
 function build() {
@@ -91,7 +92,6 @@ function build() {
   let h = `<rect x=".5" y=".5" width="274" height="142" rx="2" fill="#f4f1ec" stroke="${INK}"/>`;
   const plate = lxr ? 'lxr' : 'drone';
   h += plates[plate] ??= lxr ? lxrPlate() : dronePlate();
-  h += [[8.6, 7.6], [266, 7.6], [8.6, 134.5], [266, 134.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#b9b3ae"/><rect x="${x - 1.2}" y="${y - .3}" width="2.4" height=".6" fill="#6d6662"/>`).join('');
   for (let k = 0; k < 60; k++) {
     const x = X[k % 10], y = Y[k / 10 | 0], name = lxr ? LXR[k] : nameOf(k);
     h += `<g data-k="${k}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-label="${name}" transform="translate(${x} ${y})"><circle r="9.4" fill="transparent"/><circle r="4" fill="#d8d3cc"/>${cap(3, 'p' + k)}<g id="d${k}"><circle cy="-5.7" r=".95" fill="#e8451f"/></g></g>`;
@@ -139,14 +139,17 @@ function oled() {
     [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, off = N(9, b), lit = bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
       g.globalAlpha = lit ? 1 : .45;
       if (bank === b) { g.fillStyle = '#2c2a2e'; g.fillRect(x - 5, 0, 62, 166); }
-      T(name, x, 28, 25, COLOR[b], 'left', 600); T(off ? 'mute' : NOTES[note % 12] + (note / 12 - 1 | 0), x + 52, 28, 19, off ? '#fff' : '#bbb', 'right');
+      T(name, x, 28, 25, COLOR[b], 'left', 600); const n = off ? 'mute' : NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 28, n.length > 2 ? 16 : 19, off ? '#fff' : '#bbb', 'right');
       for (let v = 0; v < 4; v++) { const h = Math.max(2, 116 * N(10, b * 4 + v) / 1000 * N(8, b) / 1000); g.fillStyle = off ? '#77727a' : COLOR[b]; g.fillRect(x + v * 13.5, 160 - h, 11, h); }
       g.globalAlpha = 1; });
     if (tuning) { g.fillStyle = '#fff'; g.fillRect(14, 36, 508, 25); T('Top four rows tune the voices', 268, 55, 19, '#000', 'center', 600); }
   }
   if (message) { g.fillStyle = '#fff'; g.fillRect(0, 126, 536, 40); T(message, 268, 154, 25, '#000', 'center', 600); said = message; }
   g.fillStyle = '#3a373d'; g.fillRect(0, 172, 536, 2);
-  enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129; T(name, x, 194, 19, '#bbb'); T(value, x, 224, 27, '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
+  // Home and bank screens share one row of legends, always in the same places: lit when the knob has that job
+  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Echo'], ['Width'], ['Mute']] : null;
+  enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129;
+    if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); T(value, x, 224, 27, '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
   c.setAttribute('aria-label', 'Display: ' + said + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
   $('oled').setAttribute('href', c.toDataURL());
 }
