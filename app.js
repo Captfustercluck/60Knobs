@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=1f850515a1')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=9d82aa4bad')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], Y = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -182,6 +182,8 @@ process(i,[o]){const f=new Float32Array(this.x.memory.buffer,this.x.render(),256
 const patch = () => bytes(ui.patch(), ui.patchSize()).slice();
 let send = () => {};
 async function start() {
+  // Music, not a sound effect: an iPhone then plays it in silent mode too (Safari 16.4 and later)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
   try {
     const url = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }));
@@ -196,13 +198,22 @@ async function start() {
     node.onaudioprocess = e => { const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
       for (let i = 0; i < 2048; i += 128) { const f = new Float32Array(x.memory.buffer, x.render(), 256); l.set(f.subarray(0, 128), i); r.set(f.subarray(128), i); } };
   }
-  node.connect(ctx.destination);
+  fader = ctx.createGain(); fader.gain.value = 0;
+  node.connect(fader).connect(ctx.destination);
 }
+let fader = null, switching = false;
+function fade(to, seconds) { const g = fader.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + seconds); }
 async function toggleSound() {
   const b = $('sound');
+  if (switching) return ctx?.state === 'running';
+  switching = true;
   try {
-    if (!ctx) { await start(); await ctx.resume(); } else if (ctx.state === 'running') await ctx.suspend(); else await ctx.resume();
+    if (ctx?.state === 'running') {
+      // Down to silence first: a phone can go on repeating the last moment it played
+      fade(0, .15); await new Promise(done => setTimeout(done, 300)); await ctx.suspend();
+    } else { if (!ctx) await start(); await ctx.resume(); fade(1, .2); }
   } catch (e) { ctx = null; }
+  switching = false;
   const on = ctx?.state === 'running';
   b.textContent = on ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', on);
   return on;
@@ -257,6 +268,8 @@ function press(id) {
   changed();
 }
 
+// Pixels of drag for one step: far for a list of choices, short for a level
+function stepOf(i) { ui.look(); const mode = ui.number(0, 0); return lxr ? (i ? 12 : 30) : (mode === 0 || mode === 3 || (mode === 1 && i % 3 === 0)) ? 34 : 12; }
 let drag = null;
 const unit = $('unit'), listen = (type, f, o) => { for (const s of [unit, $('box')]) s.addEventListener(type, f, o); };
 listen('pointerdown', e => {
@@ -266,18 +279,20 @@ listen('pointerdown', e => {
   e.currentTarget.setPointerCapture(e.pointerId);
   drag = { k: k ? +k.dataset.k : -1, enc: enc ? +enc.id[3] : -1, btn: btn?.id, y: e.clientY, x: e.clientX, at: k ? pos[+k.dataset.k] : 0, moved: false };
 });
-listen('pointermove', e => {
+const follow = e => {
   if (!drag) return;
   const d = (drag.y - e.clientY) + (e.clientX - drag.x);
   if (Math.abs(d) > 3) drag.moved = true;
   if (drag.k >= 0) { drag.at = Math.max(0, Math.min(1000, drag.at + d * (e.shiftKey ? 1 : 5))); setKnob(drag.k, drag.at); drag.y = e.clientY; drag.x = e.clientX; }
-  else if (drag.enc >= 0) { const n = Math.trunc(d / 12); if (n) { turn(drag.enc, n); drag.y = e.clientY; drag.x = e.clientX; } }
-});
+  else if (drag.enc >= 0) { const n = Math.trunc(d / stepOf(drag.enc)); if (n) { drag.stepped = true; turn(drag.enc, n); drag.y = e.clientY; drag.x = e.clientX; } }
+};
+listen('pointermove', follow);
 const end = e => {
   if (!drag) return;
+  if (e.type === 'pointerup') follow(e);             // a quick swipe can end between two moves
   const d = drag; drag = null;
   if (e.type === 'pointercancel') return;
-  if (d.enc >= 0 && !d.moved) push(d.enc);
+  if (d.enc >= 0 && !d.stepped && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) push(d.enc);     // fingers wobble
   if (d.btn) press(d.btn);
 };
 listen('pointerup', end); listen('pointercancel', end);
@@ -287,7 +302,7 @@ listen('wheel', e => {
   if (!k && !enc) return;
   e.preventDefault();
   if (k) setKnob(+k.dataset.k, pos[+k.dataset.k] - e.deltaY * (e.shiftKey ? .1 : .6));
-  else { wheel -= e.deltaY; const n = Math.trunc(wheel / 40); if (n) { wheel -= n * 40; turn(+enc.id[3], Math.sign(n)); } }
+  else { const size = stepOf(+enc.id[3]) > 20 ? 90 : 40; wheel -= e.deltaY; const n = Math.trunc(wheel / size); if (n) { wheel -= n * size; turn(+enc.id[3], Math.sign(n)); } }
 }, { passive: false });
 listen('keydown', e => {
   const k = e.target.closest('[data-k]'), step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key], go = e.key === 'Enter' || e.key === ' ';
