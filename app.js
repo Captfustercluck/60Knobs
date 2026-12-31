@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=036997dd9f')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=2a05126174')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -181,7 +181,7 @@ function oled() {
   if (message) { g.fillStyle = '#fff'; g.fillRect(0, 126, 536, 40); T(message, 268, 154, 25, '#000', 'center', 600); said = message; }
   g.fillStyle = '#3a373d'; g.fillRect(0, 172, 536, 2);
   // Home and bank screens share one row of legends, always in the same places: lit when the knob has that job
-  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], ['Depth']] : null;
+  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], ['Tempo']] : null;
   enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129;
     if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); g.font = '600 27px Jost, Futura, sans-serif'; T(value, x, 224, Math.min(27, 27 * 114 / Math.max(1, g.measureText(value).width)), '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
   c.setAttribute('aria-label', 'Display: ' + said + (arp && !lxr ? ', ' + ARP[arp] : '') + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
@@ -389,7 +389,7 @@ function press(id) {
 }
 
 // Pixels of drag for one step: far for a list of choices, short for a level
-function stepOf(i) { ui.look(); const mode = ui.number(0, 0); return lxr ? (i ? 12 : 30) : ((mode === 0 && i === 0) || mode === 3 || (mode === 1 && i % 3 === 0)) ? 34 : 12; }
+function stepOf(i) { ui.look(); const mode = ui.number(0, 0); return lxr ? (i ? 12 : 30) : mode === 0 && i === 3 ? 5 : ((mode === 0 && i < 2) || mode === 3 || (mode === 1 && i % 3 === 0)) ? 34 : 12; }
 let drag = null;
 const unit = $('unit'), listen = (type, f, o) => { for (const s of [unit, $('box')]) s.addEventListener(type, f, o); };
 listen('pointerdown', e => {
