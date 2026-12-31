@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=2a05126174')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=44dc8d0799')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -10,7 +10,7 @@ let Y = PRINTED, tall = 143, boxTall = 135, R = 3, F = 3.3;
 const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = 'ABCDEFGH', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], OSC = ['sine', 'square', 'saw'];
 // The arp's patterns, in colors no bank has
 const ARP = ['Arp', 'Arp up', 'Arp down', 'Arp up/down', 'Arp down/up', 'Arp random'], ARPCOLOR = ['#6a656e', '#00c853', '#ff2a45', '#3f7bff', '#ff3bd4', '#00e5ff'];
-const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Grit', 'Wobble', 'Tone', 'Echo'], ALL = ['Reverb', 'Length', 'Tune', 'Filter', 'Drift', 'Volume'];
+const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Grit', 'Wobble', 'Tone', 'Echo'], ALL = ['Reverb', 'Length', 'Key', 'Filter', 'Drift', 'Volume'];
 const VOICE = ['Kick', 'Tom', 'Tom', 'Snare', 'Cymbal', 'Hihat'];
 const LXR = ['FM freq,FM amount,Decay,Modulation,Mod decay,Distortion', 'FM freq,FM amount,Decay,Modulation,Filter freq,Resonance', 'Coarse,FM amount,Decay,Modulation,Filter freq,Resonance',
   'Coarse,Osc/noise,Decay,Modulation,Filter freq,Resonance', 'Coarse,Attack,Decay,Slope,Filter freq,Resonance', 'Coarse,Close decay,Open decay,Slope,Filter freq,Resonance']
