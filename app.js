@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=814f2e5a4f')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=c87ee22bfc')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -139,7 +139,7 @@ function oled() {
   const N = ui.number, mode = N(0, 0), bank = N(1, 0), E = [0, 1, 2, 3], touched = str(2), message = lxr ? '' : str(4);
   let enc = E.map(i => [str(0, i), str(1, i), N(2, i)]);
   if (lxr) enc = [['Channel', '' + channel, -1], ['', '', -1], ['', '', -1], ['Volume', '' + PCT(ui.value(59)), ui.value(59)]];
-  const key = JSON.stringify([N(14, 0), N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), [...ABC].map((_, b) => N(9, b)), fontReady, playing]);
+  const key = JSON.stringify([N(14, 0), N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), fontReady, playing]);
   if (key === shown) return;
   shown = key; lastOled = performance.now();
   const c = $('zoom'), g = c.getContext('2d');
@@ -170,18 +170,18 @@ function oled() {
     // Eight banks, four bars each: the voices as they sound now, with the bank's note above
     const tuning = mode === 2;
     said = tuning ? 'Voices, bank ' + ABC[bank] : bank < 0 ? 'Home' : 'Bank ' + ABC[bank];
-    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, off = N(9, b), lit = arp && playing >= 0 && bank < 0 ? playing === b : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
+    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, lit = arp && playing >= 0 && bank < 0 ? playing === b : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
       g.globalAlpha = lit ? 1 : .45;
       if (bank === b) { g.fillStyle = '#2c2a2e'; g.fillRect(x - 5, 24, 62, 142); }
-      T(name, x, 48, 25, COLOR[b], 'left', 600); const n = off ? 'mute' : NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 48, n.length > 3 ? 14 : n.length > 2 ? 16 : 19, off ? '#fff' : '#bbb', 'right');
-      for (let v = 0; v < 4; v++) { const h = Math.max(2, 98 * N(10, b * 4 + v) / 1000 * N(8, b) / 1000); g.fillStyle = off ? '#77727a' : COLOR[b]; g.fillRect(x + v * 13.5, 160 - h, 11, h); }
+      T(name, x, 48, 25, COLOR[b], 'left', 600); const n = NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 48, n.length > 3 ? 14 : n.length > 2 ? 16 : 19, '#bbb', 'right');
+      for (let v = 0; v < 4; v++) { const h = Math.max(2, 98 * N(10, b * 4 + v) / 1000 * N(8, b) / 1000); g.fillStyle = COLOR[b]; g.fillRect(x + v * 13.5, 160 - h, 11, h); }
       g.globalAlpha = 1; });
     if (tuning) { g.fillStyle = '#fff'; g.fillRect(14, 56, 508, 25); T('Top four rows tune the voices', 268, 75, 19, '#000', 'center', 600); }
   }
   if (message) { g.fillStyle = '#fff'; g.fillRect(0, 126, 536, 40); T(message, 268, 154, 25, '#000', 'center', 600); said = message; }
   g.fillStyle = '#3a373d'; g.fillRect(0, 172, 536, 2);
   // Home and bank screens share one row of legends, always in the same places: lit when the knob has that job
-  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], ['Depth', 'Mute']] : null;
+  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], ['Depth']] : null;
   enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129;
     if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); g.font = '600 27px Jost, Futura, sans-serif'; T(value, x, 224, Math.min(27, 27 * 114 / Math.max(1, g.measureText(value).width)), '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
   c.setAttribute('aria-label', 'Display: ' + said + (arp && !lxr ? ', ' + ARP[arp] : '') + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
@@ -441,7 +441,6 @@ $('reset').onclick = () => {
   if (lxr) setMode(false);
   const home = () => { ui.look(); const m = ui.number(0, 0); if (m === 2) ui.voicesButton(now()); if (m === 3) ui.presetsButton(now()); if (m === 1) ui.bankButton(ui.number(1, 0), now()); };
   home();
-  for (let b = 0; b < 8; b++) if (ui.number(9, b)) { ui.bankButton(b, now()); ui.push(3, now()); home(); }
   while (ui.look(), ui.number(14, 0)) ui.arpButton(now());
   const set = () => { bytes(ui.patchBuffer(), factory.length).set(factory); ui.restore(); };
   set();
