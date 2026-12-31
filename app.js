@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=6ff70ce0c8')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=8c5157a284')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -67,7 +67,7 @@ function dronePlate() {
   return title(137.5, '60 KNOBS DRONE', 5.4) + X.map((x, c) => {
     const box = `x="${x - 11.6}" y="10.6" width="23.2" height="${tall - 14.8}" rx="11.6"`;
     return (c < 8 ? speckled('v' + c, x - 11.6, 10.6, 23.2, tall - 14.8, .13) : `<rect ${box} fill="none" stroke="${INK}" stroke-width="1"/>`)
-      + (c < 8 ? `<g id="tag${c}">${tag(x, 9.4, 6.4, ABC[c])}</g>` : tag(x, 9.4, c === 8 ? 13 : 10, c === 8 ? 'TAPE' : 'ALL'));
+      + (c < 8 ? tag(x, 9.4, 6.4, ABC[c]) : tag(x, 9.4, c === 8 ? 13 : 10, c === 8 ? 'TAPE' : 'ALL'));
   }).join('') + pos.map((_, k) => { const x = X[colOf(k)], y = Y[rowOf(k)], c = colOf(k), t = (c === 8 ? TAPE : c === 9 ? ALL : SHAPE)[rowOf(k)].toUpperCase();
     return (c < 8 ? `<rect x="${x - Math.max(9.4, R + 2)}" y="${y - R - 1.6}" width="${Math.max(18.8, 2 * R + 4)}" height="${2 * R + (rowOf(k) < 5 ? 9.6 : 9)}" rx="4.6" fill="#f4f1ec"/>` : '') + print(k, t); }).join('');
 }
@@ -193,14 +193,14 @@ const angle = p => p * .3 - 150;
 let due = 0, lastOled = 0;
 function draw() { due ||= requestAnimationFrame(paint); }
 const put = (el, name, v) => { v = String(v); if (el.getAttribute(name) !== v) el.setAttribute(name, v); };
-// A bank's button and the tag above its column take its color while it is open or has its turn in the arp
+// A bank's button, the ring around its column and the tag on it take its color while it is open or has its turn in the arp
 function light() {
   ui.look();
   const chosen = lxr ? -1 : ui.number(1, 0), turn = lxr || !ui.number(14, 0) ? -1 : playing;
   for (let b = 0; b < 8; b++) {
-    const on = b === chosen || b === turn, t = $('tag' + b);
+    const on = b === chosen || b === turn;
     put(document.querySelector(`#bank${b} .cap`), 'fill', on ? COLOR[b] : '#e9e4dd');
-    if (t) { put(t.firstChild, 'fill', on ? COLOR[b] : INK); put(t.lastChild, 'fill', on ? INK : '#fff'); }
+    $('glows').children[b]?.classList.toggle('on', on);
   }
 }
 function paint() {
@@ -335,7 +335,7 @@ function setKnob(k, p) {
 }
 function setMode(on) {
   if (!on) { pos.forEach((p, k) => syncPosition(k, p)); }
-  lxr = on; build(); $('plate').textContent = on ? 'Back to the drone' : 'Show the LXR panel';
+  lxr = on; build(); placeGlows(); $('plate').textContent = on ? 'Back to the drone' : 'Show the LXR panel';
 }
 // Record where the knobs ended up in LXR mode without letting them change the drone
 function syncPosition(k, p) { const keep = patch(); ui.knob(k, p, now()); bytes(ui.patchBuffer(), keep.length).set(keep); ui.restore(); }
@@ -419,8 +419,15 @@ function placeDisplay() {
   const at = $('oled').getBoundingClientRect(), from = $('band').getBoundingClientRect();
   Object.assign($('zoom').style, { left: at.left - from.left + 'px', top: at.top - from.top + 'px', width: at.width + 'px', height: at.height + 'px' });
 }
+function placeGlows() {
+  const box = unit.getBoundingClientRect(), from = $('wrap').getBoundingClientRect(), k = Math.min(box.width / 275, box.height / tall);
+  const left = box.left - from.left + (box.width - 275 * k) / 2, top = box.top - from.top + (box.height - tall * k) / 2;
+  $('glows').innerHTML = lxr ? '' : COLOR.map((color, b) => { const x = X[b] - 13, y = 6, w = 26, h = tall - 8;
+    return `<svg viewBox="${x} ${y} ${w} ${h}" style="left:${left + x * k}px;top:${top + y * k}px;width:${w * k}px;height:${h * k}px"><rect x="${x + 1.4}" y="10.6" width="23.2" height="${tall - 14.8}" rx="11.6" fill="none" stroke="${color}" stroke-width="2"/>${tag(X[b], 9.4, 6.4, ABC[b]).replace(INK, color).replace('#fff', INK)}</svg>`; }).join('');
+  light();
+}
 function scale() {
-  placeDisplay();
+  placeDisplay(); placeGlows();
   const r = $('size').value === 'real'; $('stage').classList.toggle('real', r);
   const box = unit.getBoundingClientRect(), w = Math.min(box.width, box.height * 275 / tall);
   $('scale').textContent = `The panel is 275 mm wide. Shown at about ${Math.round(w / (275 * 96 / 25.4) * 100)}% of real size.`;
