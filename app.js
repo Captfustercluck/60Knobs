@@ -1,9 +1,15 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=9d82aa4bad')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=c35db16c7a')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
-const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], Y = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
+const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
+
+// The panel as printed is 275 x 143. A touch screen stretches it to the room there is and gets bigger knobs.
+const touch = matchMedia('(pointer: coarse)'), tablet = matchMedia('(min-height: 501px) and (orientation: landscape) and (pointer: coarse)');
+let Y = PRINTED, tall = 143, boxTall = 135, R = 3, F = 3.3;
 
 const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = 'ABCDEFGH', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], OSC = ['sine', 'square', 'saw'];
+// The arp's patterns, in colors no bank has
+const ARP = ['Arp', 'Arp up', 'Arp down', 'Arp up/down', 'Arp down/up', 'Arp random'], ARPCOLOR = ['#6a656e', '#00c853', '#ff2a45', '#3f7bff', '#ff3bd4', '#00e5ff'];
 const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Grit', 'Wobble', 'Tone', 'Echo'], ALL = ['Reverb', 'Length', 'Tune', 'Filter', 'Drift', 'Volume'];
 const VOICE = ['Kick', 'Tom', 'Tom', 'Snare', 'Cymbal', 'Hihat'];
 const LXR = ['FM freq,FM amount,Decay,Modulation,Mod decay,Distortion', 'FM freq,FM amount,Decay,Modulation,Filter freq,Resonance', 'Coarse,FM amount,Decay,Modulation,Filter freq,Resonance',
@@ -29,7 +35,7 @@ const pos = Array.from({ length: 60 }, (_, k) => ui.value(k));
 pos.forEach((p, k) => ui.knob(k, p, now()));
 let lxr = false, lxrKnob = 0, channel = 1, node = null, ctx = null, saveTimer = 0;
 const turns = [0, 0, 0, 0];
-let shown = '';
+let shown = '', playing = -1;             // playing: the bank whose turn it is in the arp
 
 /* the printed LXR faceplate; positions measured from the enclosure drawing. "/" starts a second line */
 const PRINT = ['FM/FREQ,FM/AMOUNT,DECAY,MODULATION,MOD/DECAY,DISTORTION,DECIMATION,VOLUME', 'FM/FREQ,FM/AMOUNT,DECAY,MODULATION,FILTER/FREQ,RESONANCE,DECIMATION,', 'COARSE,FM/AMOUNT,DECAY,MODULATION,FILTER/FREQ,RESONANCE,DECIMATION,',
@@ -37,7 +43,7 @@ const PRINT = ['FM/FREQ,FM/AMOUNT,DECAY,MODULATION,MOD/DECAY,DISTORTION,DECIMATI
   .flatMap(row => (row + ',LFO/SYNC,LFO/AMOUNT').split(','));
 const INK = '#1b1518', TYPE = 'font-family="Jost,Futura,sans-serif" letter-spacing=".22"';
 const tag = (x, y, w, t) => `<rect x="${x - w / 2}" y="${y - 2.35}" width="${w}" height="4.7" fill="${INK}"/><text x="${x + .1}" y="${y + 1.15}" font-size="3.3" font-weight="600" text-anchor="middle" fill="#fff" ${TYPE}>${t}</text>`;
-const print = (k, t, halo) => t.split('/').map((line, i) => `<text x="${X[k % 10] + .3}" y="${Y[k / 10 | 0] + 8.6 + i * 3.6}" font-size="3.3" font-weight="500" text-anchor="middle" fill="${INK}" ${TYPE}${halo ? ' stroke="#f4f1ec" stroke-width="2" stroke-linejoin="round" paint-order="stroke"' : ''}>${line.replace('~', '/')}</text>`).join('');
+const print = (k, t, halo) => t.split('/').map((line, i) => `<text x="${X[k % 10] + .3}" y="${Y[k / 10 | 0] + R + 5.6 + i * 3.6}" font-size="${F}" font-weight="500" text-anchor="middle" fill="${INK}" ${TYPE}${halo ? ' stroke="#f4f1ec" stroke-width="2" stroke-linejoin="round" paint-order="stroke"' : ''}>${line.replace('~', '/')}</text>`).join('');
 let seed = 7;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 // A framed field of speckles, drawn fresh rather than traced
@@ -52,18 +58,18 @@ function speckled(id, x, y, w, h, density = .23) {
 }
 const title = (x, t, y = 8.5) => `<text x="${x}" y="${y}" font-size="4.2" font-weight="600" text-anchor="middle" fill="${INK}" ${TYPE}>${t}</text>`;
 function lxrPlate() {
-  return title(155.7, '60 KNOBS v1.5') + speckled('pill', 192.8, 8.5, 20.8, 129.1) + VOICE.map((v, i) => tag(243.4, Y[i], 15.8, v.toUpperCase())).join('')
+  return title(155.7, '60 KNOBS v1.5') + speckled('pill', 192.8, 8.5, 20.8, tall - 13.9) + VOICE.map((v, i) => tag(243.4, Y[i], 15.8, v.toUpperCase())).join('')
     + PRINT.map((t, k) => t && print(k, t, k === 7)).join('');
 }
 // Same print style, divided for the drone: a speckled frame for each bank's column, headed by a black tag,
 // and two plain framed columns for the tape and the whole instrument
 function dronePlate() {
   return title(137.5, '60 KNOBS DRONE', 5.4) + X.map((x, c) => {
-    const box = `x="${x - 11.6}" y="10.6" width="23.2" height="128.2" rx="11.6"`;
-    return (c < 8 ? speckled('v' + c, x - 11.6, 10.6, 23.2, 128.2, .13) : `<rect ${box} fill="none" stroke="${INK}" stroke-width="1"/>`)
-      + (c < 8 ? tag(x, 9.4, 6.4, ABC[c]) : tag(x, 9.4, c === 8 ? 13 : 10, c === 8 ? 'TAPE' : 'ALL'));
+    const box = `x="${x - 11.6}" y="10.6" width="23.2" height="${tall - 14.8}" rx="11.6"`;
+    return (c < 8 ? speckled('v' + c, x - 11.6, 10.6, 23.2, tall - 14.8, .13) : `<rect ${box} fill="none" stroke="${INK}" stroke-width="1"/>`)
+      + (c < 8 ? `<g id="tag${c}">${tag(x, 9.4, 6.4, ABC[c])}</g>` : tag(x, 9.4, c === 8 ? 13 : 10, c === 8 ? 'TAPE' : 'ALL'));
   }).join('') + pos.map((_, k) => { const x = X[colOf(k)], y = Y[rowOf(k)], c = colOf(k), t = (c === 8 ? TAPE : c === 9 ? ALL : SHAPE)[rowOf(k)].toUpperCase();
-    return (c < 8 ? `<rect x="${x - 9.4}" y="${y - 4.6}" width="18.8" height="${rowOf(k) < 5 ? 15.6 : 15}" rx="4.6" fill="#f4f1ec"/>` : '') + print(k, t); }).join('');
+    return (c < 8 ? `<rect x="${x - Math.max(9.4, R + 2)}" y="${y - R - 1.6}" width="${Math.max(18.8, 2 * R + 4)}" height="${2 * R + (rowOf(k) < 5 ? 9.6 : 9)}" rx="4.6" fill="#f4f1ec"/>` : '') + print(k, t); }).join('');
 }
 const plates = {};                                 // drawn once each
 
@@ -71,34 +77,59 @@ const plates = {};                                 // drawn once each
 const label = (x, y, t, size = 3.1, more = '') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="#1b1518" ${more}>${t}</text>`;
 const cap = (r, id) => `<circle r="${r}" cy=".6" fill="#0003"/><circle class="cap" r="${r}" fill="#211d21" stroke="#3d363b" stroke-width=".35"/><circle r="${r * .74}" fill="#2f292e"/><g id="${id}"><rect x="${-r * .1 - .1}" y="${-r * .95}" width="${r * .2 + .2}" height="${r * .8}" rx=".3" fill="#fff"/></g>`;
 const button = (id, x, y, r, t, name, at = r + 4.6) => `<g class="btn" id="${id}" role="button" tabindex="0" aria-label="${name}" transform="translate(${x} ${y})"><rect x="${-r - 2.2}" y="${-r - 1.5}" width="${2 * r + 4.4}" height="${2 * r + 7}" fill="#f4f1ec" opacity="0"/><circle r="${r + .9}" fill="#0002"/><circle class="cap" r="${r}" fill="#e9e4dd" stroke="#b9b1a8" stroke-width=".4"/></g><text x="${x}" y="${y + at}" font-size="3.4" text-anchor="middle" fill="#1b1518" font-weight="600" letter-spacing=".22">${t.toUpperCase()}</text>`;
-// The display with its controls below it
+// The display with its controls below it, or beside it on a tablet
 function buildBox() {
-  const s = $('box');
-  s.setAttribute('viewBox', '0 0 100 135');
-  let h = '<rect width="100" height="44.8" rx="4" fill="#000"/><image id="oled" x="2" y=".9" width="96" height="43"/>';
-  h += `<path d="M7.5 70.3H92.5" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` + tag(50, 70.3, 31, 'BANK SELECT');
-  for (let i = 0; i < 4; i++) {
-    const x = 13.5 + i * 24.3;
-    h += `<g class="enc" id="enc${i}" role="slider" tabindex="0" aria-label="Encoder ${i + 1}" aria-valuenow="0" transform="translate(${x} 55.5)"><circle r="10" fill="transparent"/>${cap(8, 'pe' + i)}</g>`;
-    for (const j of [i, i + 4]) h += button('bank' + j, x, j < 4 ? 82.5 : 102, 6, ABC[j], 'Bank ' + ABC[j]);
+  const s = $('box'), bankName = j => 'Bank ' + ABC[j];
+  const enc = (i, x, y, r) => `<g class="enc" id="enc${i}" role="slider" tabindex="0" aria-label="Encoder ${i + 1}" aria-valuenow="0" transform="translate(${x} ${y})"><circle r="${r + 2}" fill="transparent"/>${cap(r, 'pe' + i)}</g>`;
+  const row = [['voicesB', 'Voices', 'Voices: tune them with the top four rows'], ['presetsB', 'Presets', 'Presets: load and save'], lxr ? ['modeB', 'Drone', 'Back to the drone'] : ['arpB', 'Arp', 'Arp: play the banks in turn']];
+  let h;
+  if (tablet.matches) {
+    s.setAttribute('viewBox', '0 0 273 48');
+    h = '<rect width="107" height="48" rx="4" fill="#000"/><image id="oled" x="2" y="1" width="103" height="46"/>'
+      + `<path d="M116 23.6H270" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` + tag(193, 23.6, 31, 'BANK SELECT');
+    for (let i = 0; i < 4; i++) h += enc(i, 124 + i * 21, 10, 9);
+    row.forEach(([id, t, name], i) => h += button(id, 214 + i * 23, 7.4, 5.8, t, name));
+    for (let j = 0; j < 8; j++) h += button('bank' + j, 121 + j * 20.6, 34.4, 6, ABC[j], bankName(j));
+  } else {
+    const more = boxTall - 135, big = Math.min(2.6, more * .07);
+    s.setAttribute('viewBox', '0 0 100 ' + boxTall);
+    h = '<rect width="100" height="44.8" rx="4" fill="#000"/><image id="oled" x="2" y=".9" width="96" height="43"/>'
+      + `<path d="M7.5 ${70.3 + more * .36}H92.5" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` + tag(50, 70.3 + more * .36, 31, 'BANK SELECT');
+    for (let i = 0; i < 4; i++) {
+      const x = 13.5 + i * 24.3;
+      h += enc(i, x, 55.5 + more * .16, 8 + big);
+      for (const j of [i, i + 4]) h += button('bank' + j, x, j < 4 ? 82.5 + more * .5 : 102 + more * .72, 6 + big, ABC[j], bankName(j));
+    }
+    row.forEach(([id, t, name], i) => h += button(id, 18 + i * 32, 123.5 + more * .92, 6 + big, t, name));
   }
-  [['voicesB', 'Voices', 'Voices: tune them with the top four rows'], ['presetsB', 'Presets', 'Presets: load and save'], ['modeB', 'Mode', 'Mode: drone or LXR']]
-    .forEach(([id, t, name], i) => h += button(id, 18 + i * 32, 123.5, 6, t, name));
   s.innerHTML = h; shown = '';
 }
+// How tall the drawings may be here, in their own units
+function room() {
+  const fit = (id, wide, least, most) => { const b = $(id).getBoundingClientRect(); return b.width && touch.matches && $('size').value !== 'real' ? Math.round(Math.max(least, Math.min(most, wide * b.height / b.width))) : least; };
+  return [fit('wrap', 275, 143, 200), fit('band', 100, 135, 200)];
+}
+function measure() {
+  [tall, boxTall] = room();
+  const big = touch.matches && $('size').value !== 'real';
+  R = big ? Math.max(3, Math.min(lxr ? 5 : 8.4, (tall - (lxr ? 98 : 79.6)) / 12)) : 3;
+  F = big && !lxr ? 3.9 : 3.3;
+  Y = big ? PRINTED.map((_, i) => 16.25 + R + i * (tall - 2 * R - 30.1) / 5) : PRINTED;
+}
 function build() {
+  measure();
   const s = $('unit');
-  s.setAttribute('viewBox', '0 0 275 143');
-  let h = `<rect x=".5" y=".5" width="274" height="142" rx="2" fill="#f4f1ec" stroke="${INK}"/>`;
-  const plate = lxr ? 'lxr' : 'drone';
+  s.setAttribute('viewBox', '0 0 275 ' + tall);
+  let h = `<rect x=".5" y=".5" width="274" height="${tall - 1}" rx="2" fill="#f4f1ec" stroke="${INK}"/>`;
+  const plate = (lxr ? 'lxr' : 'drone') + tall + touch.matches + $('size').value;
   h += plates[plate] ??= lxr ? lxrPlate() : dronePlate();
   for (let k = 0; k < 60; k++) {
     const x = X[k % 10], y = Y[k / 10 | 0], name = lxr ? LXR[k] : nameOf(k);
-    h += `<g data-k="${k}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-label="${name}" transform="translate(${x} ${y})"><circle r="9.4" fill="transparent"/><circle r="4" fill="#d8d3cc"/>${cap(3, 'p' + k)}<g id="d${k}"><circle cy="-5.7" r=".95" fill="#e8451f"/></g></g>`;
+    h += `<g data-k="${k}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-label="${name}" transform="translate(${x} ${y})"><circle r="${Math.max(9.4, R + 3)}" fill="transparent"/><circle r="${R + 1}" fill="#d8d3cc"/>${cap(R, 'p' + k)}<g id="d${k}"><circle cy="${-Math.min(R + 2.7, 10.6)}" r=".95" fill="#e8451f"/></g></g>`;
   }
   buildBox();
   s.innerHTML = h; shown = '';
-  draw();
+  paint();
 }
 
 /* display: the same drawing the box will do from the data the Teensy sends */
@@ -108,14 +139,17 @@ function oled() {
   const N = ui.number, mode = N(0, 0), bank = N(1, 0), E = [0, 1, 2, 3], touched = str(2), message = lxr ? '' : str(4);
   let enc = E.map(i => [str(0, i), str(1, i), N(2, i)]);
   if (lxr) enc = [['Channel', '' + channel, -1], ['', '', -1], ['', '', -1], ['Volume', '' + PCT(ui.value(59)), ui.value(59)]];
-  const key = JSON.stringify([lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), [...ABC].map((_, b) => N(9, b)), fontReady]);
+  const key = JSON.stringify([N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), [...ABC].map((_, b) => N(9, b)), fontReady, playing]);
   if (key === shown) return;
-  shown = key;
+  shown = key; lastOled = performance.now();
   const c = $('zoom'), g = c.getContext('2d');
   const T = (t, x, y, size, color = '#fff', align = 'left', weight = 500) => { g.font = `${weight} ${size}px Jost, Futura, sans-serif`; g.textAlign = align; g.fillStyle = color; g.fillText(t, x, y); };
   const bar = (x, y, w, h, v, color) => { g.fillStyle = '#2c2a2e'; g.fillRect(x, y, w, h); g.fillStyle = color; g.fillRect(x, y, w * v / 1000, h); };
   g.fillStyle = '#000'; g.fillRect(0, 0, 536, 240);
   let said;
+  const arp = N(14, 0);
+  if (!lxr && N(15, 0) && mode !== 2) T('Voices on', 14, 19, 19, '#fff');
+  if (!lxr) T(ARP[arp], 526, 19, 19, ARPCOLOR[arp], 'right', arp ? 600 : 500);
   if (lxr) {
     const v = Math.min(127, pos[lxrKnob] * 1023 / 1000 >> 3), n = lxrKnob % 10 === 8, val = n ? v * 11 / 127 | 0 : v;
     said = `${VOICE[lxrKnob / 10 | 0]} ${LXR[lxrKnob]} ${val}`;
@@ -124,7 +158,7 @@ function oled() {
   } else if (touched) {
     const b = N(12, 0), wait = N(5, 0), tint = b < 0 ? '#fff' : COLOR[b];
     said = `${touched} ${str(3)}`;
-    T(touched, 14, 44, 38, tint, 'left', 600); T(str(3), 522, 66, 60, '#fff', 'right', 600);
+    T(touched, 14, 56, 38, tint, 'left', 600); T(str(3), 522, 76, 60, '#fff', 'right', 600);
     bar(14, 96, 508, 18, N(4, 0), wait ? '#77727a' : tint);
     if (wait) { g.fillStyle = '#fff'; g.fillRect(12 + 508 * N(3, 0) / 1000, 88, 5, 34); T(`Turn ${N(3, 0) < N(4, 0) ? 'right' : 'left'} to take over`, 14, 148, 24, '#fff'); }
   } else if (mode === 3) {
@@ -136,67 +170,112 @@ function oled() {
     // Eight banks, four bars each: the voices as they sound now, with the bank's note above
     const tuning = mode === 2;
     said = tuning ? 'Voices, bank ' + ABC[bank] : bank < 0 ? 'Home' : 'Bank ' + ABC[bank];
-    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, off = N(9, b), lit = bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
+    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, off = N(9, b), lit = arp && playing >= 0 && bank < 0 ? playing === b : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
       g.globalAlpha = lit ? 1 : .45;
-      if (bank === b) { g.fillStyle = '#2c2a2e'; g.fillRect(x - 5, 0, 62, 166); }
-      T(name, x, 28, 25, COLOR[b], 'left', 600); const n = off ? 'mute' : NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 28, n.length > 2 ? 16 : 19, off ? '#fff' : '#bbb', 'right');
-      for (let v = 0; v < 4; v++) { const h = Math.max(2, 116 * N(10, b * 4 + v) / 1000 * N(8, b) / 1000); g.fillStyle = off ? '#77727a' : COLOR[b]; g.fillRect(x + v * 13.5, 160 - h, 11, h); }
+      if (bank === b) { g.fillStyle = '#2c2a2e'; g.fillRect(x - 5, 24, 62, 142); }
+      T(name, x, 48, 25, COLOR[b], 'left', 600); const n = off ? 'mute' : NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 48, n.length > 3 ? 14 : n.length > 2 ? 16 : 19, off ? '#fff' : '#bbb', 'right');
+      for (let v = 0; v < 4; v++) { const h = Math.max(2, 98 * N(10, b * 4 + v) / 1000 * N(8, b) / 1000); g.fillStyle = off ? '#77727a' : COLOR[b]; g.fillRect(x + v * 13.5, 160 - h, 11, h); }
       g.globalAlpha = 1; });
-    if (tuning) { g.fillStyle = '#fff'; g.fillRect(14, 36, 508, 25); T('Top four rows tune the voices', 268, 55, 19, '#000', 'center', 600); }
+    if (tuning) { g.fillStyle = '#fff'; g.fillRect(14, 56, 508, 25); T('Top four rows tune the voices', 268, 75, 19, '#000', 'center', 600); }
   }
   if (message) { g.fillStyle = '#fff'; g.fillRect(0, 126, 536, 40); T(message, 268, 154, 25, '#000', 'center', 600); said = message; }
   g.fillStyle = '#3a373d'; g.fillRect(0, 172, 536, 2);
   // Home and bank screens share one row of legends, always in the same places: lit when the knob has that job
-  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Echo'], ['Width'], ['Mute']] : null;
+  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], ['Depth', 'Mute']] : null;
   enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129;
-    if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); T(value, x, 224, 27, '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
-  c.setAttribute('aria-label', 'Display: ' + said + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
+    if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); g.font = '600 27px Jost, Futura, sans-serif'; T(value, x, 224, Math.min(27, 27 * 114 / Math.max(1, g.measureText(value).width)), '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
+  c.setAttribute('aria-label', 'Display: ' + said + (arp && !lxr ? ', ' + ARP[arp] : '') + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
   $('oled').setAttribute('href', c.toDataURL());
 }
 let fontReady = false;
 document.fonts?.load('600 20px Jost').then(() => { fontReady = true; oled(); }, () => {});
 const angle = p => p * .3 - 150;
-function draw() {
+// Drawing is held to once per screen refresh, and touches only what changed, to leave slow devices time for the sound
+let due = 0, lastOled = 0;
+function draw() { due ||= requestAnimationFrame(paint); }
+const put = (el, name, v) => { v = String(v); if (el.getAttribute(name) !== v) el.setAttribute(name, v); };
+// A bank's button and the tag above its column take its color while it is open or has its turn in the arp
+function light() {
+  ui.look();
+  const chosen = lxr ? -1 : ui.number(1, 0), turn = lxr || !ui.number(14, 0) ? -1 : playing;
+  for (let b = 0; b < 8; b++) {
+    const on = b === chosen || b === turn, t = $('tag' + b);
+    put(document.querySelector(`#bank${b} .cap`), 'fill', on ? COLOR[b] : '#e9e4dd');
+    if (t) { put(t.firstChild, 'fill', on ? COLOR[b] : INK); put(t.lastChild, 'fill', on ? INK : '#fff'); }
+  }
+}
+function paint() {
+  cancelAnimationFrame(due); due = 0;
   for (let k = 0; k < 60; k++) {
     const g = $('p' + k), v = ui.value(k), dot = !lxr && !ui.caught(k);
-    g.setAttribute('transform', `rotate(${angle(pos[k])})`);
-    $('d' + k).setAttribute('transform', `rotate(${angle(v)})`); $('d' + k).style.display = dot ? '' : 'none';
-    g.parentNode.setAttribute('aria-valuenow', Math.round(pos[k] / 10));
+    put(g, 'transform', `rotate(${angle(pos[k])})`);
+    put($('d' + k), 'transform', `rotate(${angle(v)})`); $('d' + k).style.display = dot ? '' : 'none';
+    put(g.parentNode, 'aria-valuenow', Math.round(pos[k] / 10));
   }
 
   turns.forEach((t, i) => $('pe' + i).setAttribute('transform', `rotate(${t * 18})`));
   ui.look();
-  const chosen = lxr ? -1 : ui.number(1, 0);
-  for (let b = 0; b < 8; b++) document.querySelector(`#bank${b} .cap`).setAttribute('fill', b === chosen ? COLOR[b] : '#e9e4dd');
-  document.querySelector('#presetsB .cap').setAttribute('fill', !lxr && ui.number(0, 0) === 3 ? INK : '#e9e4dd');
-  document.querySelector('#voicesB .cap').setAttribute('fill', !lxr && ui.number(0, 0) === 2 ? INK : '#e9e4dd');
-  document.querySelector('#modeB .cap').setAttribute('fill', lxr ? INK : '#e9e4dd');
-  oled();
+  light();
+  put(document.querySelector('#voicesB .cap'), 'fill', !lxr && ui.number(15, 0) ? INK : '#e9e4dd');
+  put(document.querySelector(lxr ? '#modeB .cap' : '#arpB .cap'), 'fill', lxr ? INK : ui.number(14, 0) ? ARPCOLOR[ui.number(14, 0)] : '#e9e4dd');
+  if (!touch.matches || performance.now() - lastOled > 90) oled();     // the timer below catches up
 }
 
-/* sound: a second copy of the engine, fed with the current settings */
-const processor = `const env={expf:Math.exp,exp2f:x=>2**x,tanf:Math.tan,powf:Math.pow};
-registerProcessor('drone',class extends AudioWorkletProcessor{constructor(o){super();const x=this.x=new WebAssembly.Instance(new WebAssembly.Module(o.processorOptions.wasm),{env}).exports;x.init();
-const put=d=>{new Uint8Array(x.memory.buffer,x.patchBuffer(),d.length).set(d);x.apply()};put(o.processorOptions.patch);this.port.onmessage=e=>put(e.data)}
-process(i,[o]){const f=new Float32Array(this.x.memory.buffer,this.x.render(),256);o[0].set(f.subarray(0,128));o[1]&&o[1].set(f.subarray(128));return true}})`;
-const patch = () => bytes(ui.patch(), ui.patchSize()).slice();
+/* sound: a second copy of the engine, fed with the current settings. A worker makes it a little ahead of time, so a
+   busy moment does not leave a gap; if a gap still happens, it works further ahead. Without a worker the audio thread
+   makes the sound itself. */
+const engineCode = `const env={expf:Math.exp,exp2f:x=>2**x,tanf:Math.tan,powf:Math.pow};
+function engine(wasm,patch){const x=new WebAssembly.Instance(new WebAssembly.Module(wasm),{env}).exports;x.init();
+const put=d=>{new Uint8Array(x.memory.buffer,x.patchBuffer(),d.length).set(d);x.apply()};put(patch);
+return{put,step:x.step,render(l,r,at){const f=new Float32Array(x.memory.buffer,x.render(),256);l.set(f.subarray(0,128),at);r.set(f.subarray(128),at)}}}`;
+const PIECE = 512;
+const workerCode = engineCode + `
+let e,far;onmessage=({data:d})=>{if(d.wasm){e=engine(d.wasm,d.patch);far=d.far;far.onmessage=m=>{for(let n=m.data;n--;){
+const a=new Float32Array(${2 * PIECE + 1}),l=a.subarray(0,${PIECE}),r=a.subarray(${PIECE});for(let i=0;i<${PIECE};i+=128)e.render(l,r,i);a[${2 * PIECE}]=e.step();far.postMessage(a,[a.buffer])}}}else if(e)e.put(d)}`;
+const processor = engineCode + `
+registerProcessor('drone',class extends AudioWorkletProcessor{constructor(o){super();const p=o.processorOptions;
+Object.assign(this,{wasm:p.wasm,patch:p.patch,ahead:p.ahead,ready:[],asked:0,at:0,on:false,begun:false,waited:0,gain:0,l:0,r:0,step:-1,far:null,near:null});
+this.port.onmessage=({data:d})=>{if(d.far){this.far=d.far;d.far.onmessage=m=>{this.asked--;this.ready.push(m.data)}}else if(d.alone)this.alone();else{this.patch=d;if(this.near)this.near.put(d)}}}
+turn(n){if(n!==this.step)this.port.postMessage({step:this.step=n})}
+alone(){if(!this.near&&!this.begun){this.near=engine(this.wasm,this.patch);this.port.postMessage(0)}}
+process(i,[o]){const L=o[0],R=o[1]||o[0];if(this.near){this.near.render(L,R,0);this.turn(this.near.step());return true}
+const need=this.ahead-this.ready.length-this.asked;if(this.far&&need>0){this.asked+=need;this.far.postMessage(need)}
+if(!this.on){if(this.ready.length>=this.ahead)this.on=this.begun=true;else if(!this.begun&&++this.waited>1000)this.alone()}
+if(this.on&&!this.ready.length){this.on=false;this.gain=0;this.ahead=Math.min(40,Math.ceil(this.ahead*1.6));this.port.postMessage(this.ahead)}
+if(this.on){const a=this.ready[0],n=this.at;if(!n)this.turn(a[${2 * PIECE}]);for(let k=0;k<128;k++){if(this.gain<1)this.gain=Math.min(1,this.gain+.004);L[k]=a[n+k]*this.gain;R[k]=a[n+k+${PIECE}]*this.gain}
+this.l=L[127];this.r=R[127];this.at+=128;if(this.at>=${PIECE}){this.at=0;this.ready.shift()}}
+else for(let k=0;k<128;k++){L[k]=this.l*=.98;R[k]=this.r*=.98}
+return true}})`;
+let gaps = 0, ahead = 0;
+function report() { $('gaps').textContent = !ctx ? 'Turn the sound on to see this.' : ahead ? `Prepared ${Math.round(ahead * PIECE / 44.1)} ms ahead. Gaps so far: ${gaps}.` : 'Made on the spot: this browser cannot prepare it ahead.'; }
+const patch = () => bytes(ui.patch(), ui.patchSize()).slice(), live = () => bytes(ui.live(), ui.liveSize()).slice();   // live: with the arp
 let send = () => {};
 async function start() {
   // Music, not a sound effect: an iPhone then plays it in silent mode too (Safari 16.4 and later)
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100, latencyHint: touch.matches ? 'playback' : 'interactive' });
   try {
-    const url = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }));
-    await ctx.audioWorklet.addModule(url);
-    node = new AudioWorkletNode(ctx, 'drone', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, patch: patch() } });
-    send = p => node.port.postMessage(p);
+    const file = code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    await ctx.audioWorklet.addModule(file(processor));
+    ahead = touch.matches ? 12 : 6;
+    node = new AudioWorkletNode(ctx, 'drone', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, patch: live(), ahead } });
+    node.port.onmessage = ({ data }) => { if (data.step !== undefined) { playing = data.step; light(); oled(); } else { ahead = data; if (ahead) gaps++; } };
+    let worker = null;
+    const alone = () => { worker = null; ahead = 0; node.port.postMessage({ alone: true }); };
+    send = p => { node.port.postMessage(p); worker?.postMessage(p); };
+    try {
+      worker = new Worker(file(workerCode)); worker.onerror = alone;
+      const link = new MessageChannel();
+      worker.postMessage({ wasm, patch: live(), far: link.port1 }, [link.port1]);
+      node.port.postMessage({ far: link.port2 }, [link.port2]);
+    } catch { alone(); }
   } catch (e) {                                   // browsers that refuse the worklet: render on the page itself
     const x = new WebAssembly.Instance(new WebAssembly.Module(wasm), { env }).exports; x.init();
     send = d => { new Uint8Array(x.memory.buffer, x.patchBuffer(), d.length).set(d); x.apply(); };
-    send(patch());
-    node = ctx.createScriptProcessor(2048, 0, 2);
+    send(live());
+    node = ctx.createScriptProcessor(4096, 0, 2);
     node.onaudioprocess = e => { const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
-      for (let i = 0; i < 2048; i += 128) { const f = new Float32Array(x.memory.buffer, x.render(), 256); l.set(f.subarray(0, 128), i); r.set(f.subarray(128), i); } };
+      for (let i = 0; i < 4096; i += 128) { const f = new Float32Array(x.memory.buffer, x.render(), 256); l.set(f.subarray(0, 128), i); r.set(f.subarray(128), i); } };
   }
   fader = ctx.createGain(); fader.gain.value = 0;
   node.connect(fader).connect(ctx.destination);
@@ -239,7 +318,7 @@ $('erase').onclick = () => {
 };
 
 function changed() {
-  draw(); send(patch());
+  draw(); send(live());
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { write('current3', pack(patch())); write('sounds3', pack(bytes(ui.store(), ui.storeSize()))); }, 300);
 }
@@ -251,7 +330,7 @@ function setKnob(k, p) {
 }
 function setMode(on) {
   if (!on) { pos.forEach((p, k) => syncPosition(k, p)); }
-  lxr = on; build();
+  lxr = on; build(); $('plate').textContent = on ? 'Back to the drone' : 'Show the LXR panel';
 }
 // Record where the knobs ended up in LXR mode without letting them change the drone
 function syncPosition(k, p) { const keep = patch(); ui.knob(k, p, now()); bytes(ui.patchBuffer(), keep.length).set(keep); ui.restore(); }
@@ -264,12 +343,13 @@ function push(i) { if (!lxr) { ui.push(i, now()); changed(); } }
 function press(id) {
   if (id === 'modeB') return setMode(!lxr);
   if (lxr) return;
+  if (id === 'arpB') { ui.arpButton(now()); return changed(); }
   if (id === 'presetsB') ui.presetsButton(now()); else if (id === 'voicesB') ui.voicesButton(now()); else ui.bankButton(+id[4], now());
   changed();
 }
 
 // Pixels of drag for one step: far for a list of choices, short for a level
-function stepOf(i) { ui.look(); const mode = ui.number(0, 0); return lxr ? (i ? 12 : 30) : (mode === 0 || mode === 3 || (mode === 1 && i % 3 === 0)) ? 34 : 12; }
+function stepOf(i) { ui.look(); const mode = ui.number(0, 0); return lxr ? (i ? 12 : 30) : ((mode === 0 && i === 0) || mode === 3 || (mode === 1 && i % 3 === 0)) ? 34 : 12; }
 let drag = null;
 const unit = $('unit'), listen = (type, f, o) => { for (const s of [unit, $('box')]) s.addEventListener(type, f, o); };
 listen('pointerdown', e => {
@@ -316,11 +396,13 @@ listen('keydown', e => {
   else return;
   e.preventDefault();
 });
+$('plate').onclick = () => { setMode(!lxr); $('menu').close(); };
 $('reset').onclick = () => {
   if (lxr) setMode(false);
   const home = () => { ui.look(); const m = ui.number(0, 0); if (m === 2) ui.voicesButton(now()); if (m === 3) ui.presetsButton(now()); if (m === 1) ui.bankButton(ui.number(1, 0), now()); };
   home();
   for (let b = 0; b < 8; b++) if (ui.number(9, b)) { ui.bankButton(b, now()); ui.push(3, now()); home(); }
+  while (ui.look(), ui.number(14, 0)) ui.arpButton(now());
   const set = () => { bytes(ui.patchBuffer(), factory.length).set(factory); ui.restore(); };
   set();
   for (let k = 0; k < 60; k++) { pos[k] = ui.value(k); ui.knob(k, pos[k], now()); }
@@ -329,11 +411,11 @@ $('reset').onclick = () => {
 };
 function scale() {
   const r = $('size').value === 'real'; $('stage').classList.toggle('real', r);
-  const box = unit.getBoundingClientRect(), w = Math.min(box.width, box.height * 275 / 143);
+  const box = unit.getBoundingClientRect(), w = Math.min(box.width, box.height * 275 / tall);
   $('scale').textContent = `The panel is 275 mm wide. Shown at about ${Math.round(w / (275 * 96 / 25.4) * 100)}% of real size.`;
 }
 addEventListener('resize', scale);
-$('size').onchange = scale;
+$('size').onchange = () => { build(); scale(); };
 build(); scale();
 // The same flecks as a repeating tile for the page
 {
@@ -346,5 +428,8 @@ build(); scale();
   document.documentElement.style.setProperty('--flecks', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><path d="${d}" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/></svg>`)}")`);
 }
 $('cover').showModal();
-const sizer = new ResizeObserver(scale); sizer.observe($('wrap'));
-setInterval(() => { ui.tick(now()); oled(); }, 200);
+// Redraw when the room changes: turned, full screen, or the browser's bars coming and going
+let wasTablet = tablet.matches;
+const sizer = new ResizeObserver(() => { const [a, b] = room(); if (!drag && (a !== tall || b !== boxTall || wasTablet !== tablet.matches)) { wasTablet = tablet.matches; build(); } scale(); });
+sizer.observe($('wrap')); sizer.observe($('band'));
+setInterval(() => { ui.tick(now()); draw(); oled(); if ($('menu').open) report(); }, 200);

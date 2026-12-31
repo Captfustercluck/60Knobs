@@ -51,6 +51,11 @@ main{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(184px,24v
 #stage{display:contents}#wrap{grid-area:1/1/3/2;width:auto;height:auto;min-height:0}header{grid-area:1/2;padding:0;gap:4px}#band{grid-area:2/2;width:auto;height:auto;min-height:0}
 header button{flex:1 1 auto;min-width:max-content;padding:0 3px;font-size:10px;letter-spacing:0;min-height:36px;border-width:2px}.long{display:none}header .short{display:inline}h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 main~#cover{width:min(600px,100% - 24px)}main~#cover>div{padding:12px 18px}main~#cover h2{margin-bottom:4px}main~#cover p{margin-bottom:4px}main~#cover .small{font-size:14px}main~#cover .go{min-height:46px;margin:4px 0 8px}}
+/* a tablet: the display and its controls side by side above, the panel below at full width */
+@media(min-height:501px) and (orientation:landscape) and (pointer:coarse){
+main{display:grid;grid-template:min(26dvh,(100vw - 182px)/5.7) minmax(0,1fr)/minmax(0,1fr) 138px;gap:8px 12px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom));overflow:hidden}
+#stage{display:contents}#band{grid-area:1/1;width:auto;height:auto;min-height:0}#wrap{grid-area:2/1/3/3;width:auto;height:auto;min-height:0}
+header{grid-area:1/2;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:0}header button{flex:0 1 44px;min-height:36px;padding:0 6px;font-size:13px;letter-spacing:.02em}h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
 @media(orientation:portrait){dialog,main{display:none!important}
 #turn{position:fixed;inset:0;display:grid;place-items:center;padding:24px;border:0;text-align:center}#turn>div{max-width:340px;background:var(--bg);border:3px solid var(--ink);border-radius:26px;padding:26px 22px}#turn svg{display:block;margin:0 auto 16px}#turn p:last-child{margin:0}}
 </style>
@@ -80,33 +85,37 @@ dl{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:7px 18
 
 <dialog class="sheet" id="help" aria-labelledby="helpT"><div class="top stipple"><h2 id="helpT">How to play</h2><button data-close>Done</button></div>
 <h3><span>Start here</span></h3><ol><li>Drag a knob up or down, or scroll over it. The bottom row holds the <b>levels</b> of the eight banks, A to H.</li><li>Fade banks in and out to build the drone. Bank H starts silent, so bring it in.</li><li>Turn a bank's <b>pitch</b> and <b>spread</b> to move and open its chord.</li><li>Turn up <b>grit</b> and <b>wobble</b> to wear out the tape.</li></ol>
-<h3><span>The four big knobs</span></h3><p>They sit under the display. The names above them light up when a knob has that job, and go dim when it does not.</p>
+<h3><span>The four big knobs</span></h3><p>They sit next to the display. The names on it light up when a knob has that job, and go dim when it does not.</p>
 <dl><dt>Turn</dt><dd>Drag up or down. A list, such as Scale or Osc, needs a longer drag for each step.</dd><dt>Tap</dt><dd>Pushes the knob. Tap Scale or Osc for the next one on the list, and Mute to switch it on or off.</dd></dl>
 <h3><span>The eight banks</span></h3><p>Each column is one bank of four voices.</p>
 <dl><dt>Pitch</dt><dd>Slides the whole chord. It never steps.</dd><dt>Spread</dt><dd>At zero you hear the notes as tuned. Then the voices drift apart, and glide on through octaves, fifths and harmonics.</dd><dt>Shape</dt><dd>Brightens a sine, narrows a square, or adds an octave to a saw.</dd><dt>Filter</dt><dd>From dark to open.</dd><dt>Motion</dt><dd>Slow drift, different for each voice.</dd><dt>Level</dt><dd>How loud the bank is.</dd></dl>
 <h3><span>The tape column</span></h3><p>An echo that behaves like old tape.</p>
 <dl><dt>Time</dt><dd>Up to a second. Turning it bends the pitch.</dd><dt>Repeats</dt><dd>How long it keeps going.</dd><dt>Grit</dt><dd>From clean tape to worn out: distortion, hiss and dropouts.</dd><dt>Wobble</dt><dd>Uneven tape speed.</dd><dt>Tone</dt><dd>Dark to bright repeats.</dd><dt>Echo</dt><dd>How much you hear.</dd></dl>
 <h3><span>The last column</span></h3><dl><dt>Reverb</dt><dd>How much of it.</dd><dt>Length</dt><dd>From a short room to about 20 seconds.</dd><dt>Tune</dt><dd>The whole synth, up to a semitone.</dd><dt>Filter</dt><dd>Darkens all banks together.</dd><dt>Drift</dt><dd>The speed of all slow motion.</dd><dt>Volume</dt><dd>Of everything.</dd></dl>
+<h3><span>Arp</span></h3><p>Plays the banks in turn, A to H. Each press of <b>Arp</b> picks the next pattern: up, down, up/down, down/up, random, off. The display names it at the top right, and the bank that is playing lights up. It has its own clock: a silent bank is a rest, and loading a preset does not disturb it.</p>
+<p>While it runs, the display shows what you change for a moment and then goes back to the arp. <b>Voices</b> stays on and <b>Presets</b> stays open until you press them again. On the arp's screen the big knobs set it:</p>
+<dl><dt>Speed</dt><dd>How long each bank gets, from 8 seconds to a tenth of one.</dd><dt>Fade</dt><dd>From short plucks to long swells that overlap.</dd><dt>Depth</dt><dd>From a gentle ripple to one bank at a time.</dd></dl>
 <h3><span>Tuning the voices</span></h3><p>Press <b>Voices</b>. The top four rows now tune the four voices of every bank, and the big knobs set the voice levels of one bank; press a letter to choose it. Tap a big knob to bring its voice back to the bank's own note. Press Voices again when you are done.</p>
 <h3><span>Scales</span></h3><p>With no bank open, tap the first big knob for the next scale, or drag it to go either way. It counts from each bank's own pitch. Each voice keeps its place in the scale, so a third stays a third when you switch from major to minor. <b>Just</b> uses pure intervals, which hold still. <b>Free</b> has no steps.</p>
 <h3><span>A bank's own settings</span></h3><p>Press a letter under Bank select to open that bank, and again to leave it. The big knobs then set:</p>
 <dl><dt>Osc</dt><dd>Sine, square or saw. Tap for the next one.</dd><dt>Echo</dt><dd>How much of this bank goes to the tape.</dd><dt>Width</dt><dd>How far apart the voices sit, left to right.</dd><dt>Mute</dt><dd>Tap to silence the bank, and again to bring it back.</dd></dl>
 <h3><span>The orange dots</span></h3><p>When a knob starts doing another job, it may stand somewhere else than the stored setting. The dot marks that setting. Turn the knob to it and it takes over, so nothing jumps.</p>
-<h3><span>Presets</span></h3><p>Press <b>Presets</b>. Turn the first big knob to choose one of 16 places, and tap it to load. Tap the second to save, twice to replace a preset. Tap the third to make the sound match where the panel knobs stand. A preset holds everything except the volume.</p>
-<h3><span>LXR mode</span></h3><p><b>Mode</b> swaps the faceplate, and the knobs then control a Sonic Potions LXR drum machine. The drone plays on. This page only shows the MIDI numbers; it sends nothing.</p>
+<h3><span>Presets</span></h3><p>Press <b>Presets</b>. Turn the first big knob to choose one of 16 places, and tap it to load. Tap the second to save, twice to replace a preset. Tap the third to make the sound match where the panel knobs stand. A preset holds everything except the volume and the arp.</p>
 <h3><span>On a computer</span></h3><p>Scroll over a knob to turn it. Hold <b>Shift</b> to turn a panel knob finely. With the keyboard: Tab moves between the controls, the arrows turn them, Enter pushes.</p></dialog>
 
 <dialog class="sheet" id="menu" aria-labelledby="menuT"><div class="top stipple"><h2 id="menuT">Settings</h2><button data-close>Done</button></div>
 <div class="line"><button data-open="help">How to play</button><button data-open="state">What works so far</button><button id="full" hidden>Full screen</button></div>
 <h3><span><label for="size">Size</label></span></h3><div class="line"><select id="size"><option value="fit">fit the window</option><option value="real">about actual size</option></select></div><p class="small" id="scale"></p>
+<h3><span>Sound</span></h3><p class="small" id="gaps"></p>
+<h3><span>The original panel</span></h3><p class="small">The 60 Knobs is made to control the LXR drum machine. This shows that panel; it does not control one from here.</p><div class="line"><button id="plate">Show the LXR panel</button></div>
 <h3><span>Start over</span></h3><div class="line"><button id="reset">Go back to the first sound</button></div>
 <h3><span>Your presets</span></h3><p class="small">The presets you save stay in this browser, on this device.</p><div class="line"><button id="erase">Erase my presets</button></div>
 <h3><span>About</span></h3><p class="small">An independent project that puts a drone synth into the 60 Knobs, a MIDI controller for the LXR drum machine. It is not made or endorsed by <a href="https://bastl-instruments.com/" target="_blank" rel="noopener">Bastl Instruments</a>. The panel follows <a href="https://github.com/bastl-instruments/60knobs" target="_blank" rel="noopener">Bastl's 60 Knobs files</a>, used under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>; this version of it is shared under the same license.</p></dialog>
 
 <dialog class="sheet" id="state" aria-labelledby="stateT"><div class="top stipple"><h2 id="stateT">What works so far</h2><button data-close>Done</button></div>
 <p>This is a work in progress. The page runs the sound and control code written for the hardware.</p>
-<h3><span>Working</span></h3><ul><li>32 voices in eight banks, with sine, square and saw</li><li>28 scales</li><li>Tape echo, reverb and slow motion</li><li>Saving 16 presets in the browser</li><li>This page in Chrome on a computer, and on a phone held sideways</li></ul>
-<h3><span>Not tested yet</span></h3><ul><li>Tablets, and Safari and Firefox on a computer</li><li>The code on the hardware itself</li></ul>
+<h3><span>Working</span></h3><ul><li>32 voices in eight banks, with sine, square and saw</li><li>28 scales</li><li>An arp that plays the banks in turn</li><li>Tape echo, reverb and slow motion</li><li>Saving 16 presets in the browser</li><li>This page in Chrome on a computer, and on a phone and a tablet held sideways</li></ul>
+<h3><span>Not tested yet</span></h3><ul><li>Safari and Firefox on a computer</li><li>The code on the hardware itself</li></ul>
 <h3><span>Planned</span></h3><ul><li>The hardware: a 60 Knobs with a new computer inside. It is not built yet.</li><li>The display and its controls go in a small desktop box of their own.</li></ul>
 <h3><span>How exact the picture is</span></h3><p>The panel's size, holes and print positions come from Bastl's drawings, and the slim knobs from its photos. The Bastl name and the small face drawing are left out. The display and its controls are laid out for the screen. The drone faceplate is a proposal.</p></dialog>
-<script type="module" src="app.js?v=9d82aa4bad"></script></body></html>
+<script type="module" src="app.js?v=c35db16c7a"></script></body></html>
