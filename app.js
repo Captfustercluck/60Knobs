@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=8c5157a284')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=9a420bf823')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -221,19 +221,21 @@ function paint() {
 }
 
 /* sound: a second copy of the engine, fed with the current settings. A worker makes it a little ahead of time, so a
-   busy moment does not leave a gap; if a gap still happens, it works further ahead. Without a worker the audio thread
-   makes the sound itself. */
+   busy moment does not leave a gap; if a gap still happens, it works further ahead. Then either
+   - tablets: finished pieces are scheduled with the browser, and no code of ours runs while they play. Safari fetches
+     sound 128 samples at a time, and on an older iPad an audio worklet misses that whenever the screen is touched; or
+   - phones and computers: an audio worklet plays them, which answers faster. Without a worker it makes the sound itself. */
 const engineCode = `const env={expf:Math.exp,exp2f:x=>2**x,tanf:Math.tan,powf:Math.pow};
 function engine(wasm,patch){const x=new WebAssembly.Instance(new WebAssembly.Module(wasm),{env}).exports;x.init();
 const put=d=>{new Uint8Array(x.memory.buffer,x.patchBuffer(),d.length).set(d);x.apply()};put(patch);
 return{put,step:x.step,render(l,r,at){const f=new Float32Array(x.memory.buffer,x.render(),256);l.set(f.subarray(0,128),at);r.set(f.subarray(128),at)}}}`;
 const PIECE = 512;
 const workerCode = engineCode + `
-let e,far,last=0;const turns=[],used=[];
+let e,far,P,last=0;const turns=[],used=[];
 onmessage=({data:d})=>{if(!d.wasm){turns.push([performance.now(),d]);if(turns.length>500)turns.shift();return}
-e=engine(d.wasm,d.patch);far=d.far;far.onmessage=({data:{need,back}})=>{used.push(...back);const now=performance.now();
+e=engine(d.wasm,d.patch);P=d.piece;far=d.far;far.onmessage=({data:{need,back}})=>{used.push(...back);const now=performance.now();
 for(let i=1;i<=need;i++){let p;while(turns.length&&turns[0][0]<=last+(now-last)*i/need)p=turns.shift()[1];if(p)e.put(p);
-const a=used.pop()||new Float32Array(${2 * PIECE + 1}),l=a.subarray(0,${PIECE}),r=a.subarray(${PIECE});for(let k=0;k<${PIECE};k+=128)e.render(l,r,k);a[${2 * PIECE}]=e.step();far.postMessage(a,[a.buffer])}last=now}}`;
+const a=used.pop()||new Float32Array(2*P+1),l=a.subarray(0,P),r=a.subarray(P);for(let k=0;k<P;k+=128)e.render(l,r,k);a[2*P]=e.step();far.postMessage(a,[a.buffer])}last=now}}`;
 const processor = engineCode + `
 registerProcessor('drone',class extends AudioWorkletProcessor{constructor(o){super();const p=o.processorOptions;
 Object.assign(this,{wasm:p.wasm,patch:p.patch,ahead:p.ahead,ready:[],asked:0,at:0,on:false,begun:false,waited:0,gain:0,l:0,r:0,step:-1,far:null,near:null,used:[],window:0,low:1e15,before:null,called:0});
@@ -252,15 +254,49 @@ this.l=L[127];this.r=R[127];this.at+=128;if(this.at>=${PIECE}){this.at=0;this.us
 else for(let k=0;k<128;k++){L[k]=this.l*=.98;R[k]=this.r*=.98}
 return true}})`;
 let gaps = 0, ahead = 0, late = 0;
-function report() { $('gaps').textContent = !ctx ? 'Turn the sound on to see this.' : ahead ? `Prepared ${Math.round(ahead * PIECE / 44.1)} ms ahead. Gaps: ${gaps}. Interruptions: ${late}.` : `Made on the spot: this browser cannot prepare it ahead. Interruptions: ${late}.`; }
+function report() { $('gaps').textContent = ctx && lead ? `Scheduled ${Math.round(lead * 1000)} ms ahead. Gaps: ${gaps}.` : !ctx ? 'Turn the sound on to see this.' : ahead ? `Prepared ${Math.round(ahead * PIECE / 44.1)} ms ahead. Gaps: ${gaps}. Interruptions: ${late}.` : `Made on the spot: this browser cannot prepare it ahead. Interruptions: ${late}.`; }
 const patch = () => bytes(ui.patch(), ui.patchSize()).slice(), live = () => bytes(ui.live(), ui.liveSize()).slice();   // live: with the arp
-let send = () => {};
+let send = () => {}, lead = 0;                     // lead: seconds scheduled ahead, 0 when the worklet plays
+const file = code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+function schedulePieces() {
+  const SIZE = 2048, RATE = 44100, link = new MessageChannel(), far = link.port1;
+  if (ctx.sampleRate !== RATE) throw 'rate';
+  const worker = new Worker(file(workerCode)), out = ctx.createGain();
+  let next = 0, asked = 0, back = [], begun = false;
+  const ahead = () => next - ctx.currentTime * RATE;
+  const feed = () => {
+    const need = Math.ceil((lead * RATE - Math.max(0, ahead())) / SIZE) - asked;
+    if (need > 0) { asked += need; far.postMessage({ need, back }, back.map(a => a.buffer)); back = []; }
+  };
+  return new Promise((done, fail) => {
+    const giveUp = () => { if (!begun) { clearInterval(timer); worker.terminate(); lead = 0; fail('no worker'); } };
+    const timer = setInterval(feed, 40), late = setTimeout(giveUp, 2500);
+    worker.onerror = giveUp;
+    far.onmessage = ({ data }) => {
+      asked--;
+      if (ahead() < 400) {                           // the first piece, or it ran dry: leave room and start again
+        if (begun) { gaps++; lead = Math.min(1, lead * 1.5); }
+        next = Math.ceil(ctx.currentTime * RATE) + 4096;
+      }
+      const piece = ctx.createBuffer(2, SIZE, RATE), play = ctx.createBufferSource(), at = next / RATE, step = data[2 * SIZE];
+      piece.copyToChannel(data.subarray(0, SIZE), 0); piece.copyToChannel(data.subarray(SIZE, 2 * SIZE), 1);
+      play.buffer = piece; play.connect(out); play.onended = () => play.disconnect(); play.start(at);
+      next += SIZE; back.push(data);
+      if (step !== playing) setTimeout(() => { if (step !== playing) { playing = step; light(); oled(); } }, Math.max(0, (at - ctx.currentTime) * 1000));
+      if (!begun) { begun = true; clearTimeout(late); send = p => worker.postMessage(p); send(live()); done(out); }
+    };
+    lead = .28;
+    worker.postMessage({ wasm, patch: live(), piece: SIZE, far: link.port2 }, [link.port2]);
+    feed();
+  });
+}
 async function start() {
   // Music, not a sound effect: an iPhone then plays it in silent mode too (Safari 16.4 and later)
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100, latencyHint: touch.matches ? 'playback' : 'interactive' });
+  fader = ctx.createGain(); fader.gain.value = 0; fader.connect(ctx.destination);
+  if (tablet.matches) try { await ctx.resume(); node = await schedulePieces(); node.connect(fader); return; } catch {}
   try {
-    const file = code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
     await ctx.audioWorklet.addModule(file(processor));
     ahead = touch.matches ? 12 : 6;
     let worker = null;
@@ -271,7 +307,7 @@ async function start() {
     try {
       worker = new Worker(file(workerCode)); worker.onerror = alone;
       const link = new MessageChannel();
-      worker.postMessage({ wasm, patch: live(), far: link.port1 }, [link.port1]);
+      worker.postMessage({ wasm, patch: live(), piece: PIECE, far: link.port1 }, [link.port1]);
       node.port.postMessage({ far: link.port2 }, [link.port2]);
     } catch { alone(); }
   } catch (e) {                                   // browsers that refuse the worklet: render on the page itself
@@ -282,8 +318,7 @@ async function start() {
     node.onaudioprocess = e => { const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
       for (let i = 0; i < 4096; i += 128) { const f = new Float32Array(x.memory.buffer, x.render(), 256); l.set(f.subarray(0, 128), i); r.set(f.subarray(128), i); } };
   }
-  fader = ctx.createGain(); fader.gain.value = 0;
-  node.connect(fader).connect(ctx.destination);
+  node.connect(fader);
 }
 let fader = null, switching = false, sounding = false, stopTimer = 0;
 function fade(to) { const g = fader.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, .05); }
