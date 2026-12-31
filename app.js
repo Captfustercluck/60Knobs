@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=c35db16c7a')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=99b939a899')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -139,7 +139,7 @@ function oled() {
   const N = ui.number, mode = N(0, 0), bank = N(1, 0), E = [0, 1, 2, 3], touched = str(2), message = lxr ? '' : str(4);
   let enc = E.map(i => [str(0, i), str(1, i), N(2, i)]);
   if (lxr) enc = [['Channel', '' + channel, -1], ['', '', -1], ['', '', -1], ['Volume', '' + PCT(ui.value(59)), ui.value(59)]];
-  const key = JSON.stringify([N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), [...ABC].map((_, b) => N(9, b)), fontReady, playing]);
+  const key = JSON.stringify([N(14, 0), N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), [...ABC].map((_, b) => N(9, b)), fontReady, playing]);
   if (key === shown) return;
   shown = key; lastOled = performance.now();
   const c = $('zoom'), g = c.getContext('2d');
