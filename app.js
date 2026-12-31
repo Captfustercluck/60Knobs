@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=3601151b82')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=814f2e5a4f')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -321,7 +321,7 @@ async function start() {
   node.connect(fader);
 }
 let fader = null, switching = false, sounding = false, stopTimer = 0;
-function fade(to) { const g = fader.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, .05); }
+function fade(to, slow = .05) { const g = fader.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, slow); }
 async function toggleSound() {
   const b = $('sound');
   if (switching) return sounding;
@@ -331,7 +331,7 @@ async function toggleSound() {
     if (sounding) {
       // Fade first and stop well after: a device plays what it has queued, and can go on repeating the last moment
       sounding = false; fade(0); stopTimer = setTimeout(() => ctx.suspend(), 1500);
-    } else { if (!ctx) await start(); await ctx.resume(); fade(1); sounding = ctx.state === 'running'; }
+    } else { if (!ctx) await start(); await ctx.resume(); fade(1, .6); sounding = ctx.state === 'running'; }
   } catch (e) { ctx = null; sounding = false; }
   switching = false;
   b.textContent = sounding ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', sounding);
