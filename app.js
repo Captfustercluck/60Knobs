@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=d5e4529e0c')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=66a5abf590')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -9,7 +9,7 @@ let Y = PRINTED, tall = 143, boxTall = 135, R = 3, F = 3.3;
 
 const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = 'ABCDEFGH', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], OSC = ['sine', 'square', 'saw'];
 // The arp's patterns, in colors no bank has
-const ARP = ['Arp', 'Arp up', 'Arp down', 'Arp up/down', 'Arp down/up', 'Arp random'], ARPCOLOR = ['#6a656e', '#00c853', '#ff2a45', '#3f7bff', '#ff3bd4', '#00e5ff'];
+const ARP = ['Arp', ...'up down up/down skip inward pairs build wander scatter random'.split(' ').map(n => 'Arp ' + n)], ARPCOLOR = ['#6a656e', '#00c853', '#ff2a45', '#3f7bff', '#ff3bd4', '#9a5bff', '#c0692e', '#ffea00', '#ff8a00', '#c6ff00', '#00e5ff'];
 const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Grit', 'Wobble', 'Tone', 'Echo'], ALL = ['Reverb', 'Length', 'Key', 'Filter', 'Drift', 'Volume'];
 const VOICE = ['Kick', 'Tom', 'Tom', 'Snare', 'Cymbal', 'Hihat'];
 const LXR = ['FM freq,FM amount,Decay,Modulation,Mod decay,Distortion', 'FM freq,FM amount,Decay,Modulation,Filter freq,Resonance', 'Coarse,FM amount,Decay,Modulation,Filter freq,Resonance',
@@ -35,7 +35,7 @@ const pos = Array.from({ length: 60 }, (_, k) => ui.value(k));
 pos.forEach((p, k) => ui.knob(k, p, now()));
 let lxr = false, lxrKnob = 0, channel = 1, node = null, ctx = null, saveTimer = 0;
 const turns = [0, 0, 0, 0];
-let shown = '', playing = -1;             // playing: the bank whose turn it is in the arp
+let shown = '', playing = -1;             // playing: the banks whose turn it is in the arp, a bit each
 
 /* the printed LXR faceplate; positions measured from the enclosure drawing. "/" starts a second line */
 const PRINT = ['FM/FREQ,FM/AMOUNT,DECAY,MODULATION,MOD/DECAY,DISTORTION,DECIMATION,VOLUME', 'FM/FREQ,FM/AMOUNT,DECAY,MODULATION,FILTER/FREQ,RESONANCE,DECIMATION,', 'COARSE,FM/AMOUNT,DECAY,MODULATION,FILTER/FREQ,RESONANCE,DECIMATION,',
@@ -170,7 +170,7 @@ function oled() {
     // Eight banks, four bars each: the voices as they sound now, with the bank's note above
     const tuning = mode === 2;
     said = tuning ? 'Voices, bank ' + ABC[bank] : bank < 0 ? 'Home' : 'Bank ' + ABC[bank];
-    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, lit = arp && playing >= 0 && bank < 0 ? playing === b : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
+    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, lit = arp && playing >= 0 && bank < 0 ? playing >> b & 1 : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
       g.globalAlpha = lit ? 1 : .45;
       if (bank === b) { g.fillStyle = '#2c2a2e'; g.fillRect(x - 5, 24, 62, 142); }
       T(name, x, 48, 25, COLOR[b], 'left', 600); const n = NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 48, n.length > 3 ? 14 : n.length > 2 ? 16 : 19, '#bbb', 'right');
@@ -198,7 +198,7 @@ function light() {
   ui.look();
   const chosen = lxr ? -1 : ui.number(1, 0), turn = lxr || !ui.number(14, 0) ? -1 : playing;
   for (let b = 0; b < 8; b++) {
-    const on = b === chosen || b === turn;
+    const on = b === chosen || (turn >= 0 && !!(turn >> b & 1));
     put(document.querySelector(`#bank${b} .cap`), 'fill', on ? COLOR[b] : '#e9e4dd');
     $('glows').children[b]?.classList.toggle('on', on);
   }
