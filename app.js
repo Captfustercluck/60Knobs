@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=99b939a899')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=6ff70ce0c8')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -85,7 +85,7 @@ function buildBox() {
   let h;
   if (tablet.matches) {
     s.setAttribute('viewBox', '0 0 273 48');
-    h = '<rect width="107" height="48" rx="4" fill="#000"/><image id="oled" x="2" y="1" width="103" height="46"/>'
+    h = '<rect width="107" height="48" rx="4" fill="#000"/><rect id="oled" x="2.1" y="1" width="102.7" height="46"/>'
       + `<path d="M116 23.6H270" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` + tag(193, 23.6, 31, 'BANK SELECT');
     for (let i = 0; i < 4; i++) h += enc(i, 124 + i * 21, 10, 9);
     row.forEach(([id, t, name], i) => h += button(id, 214 + i * 23, 7.4, 5.8, t, name));
@@ -93,7 +93,7 @@ function buildBox() {
   } else {
     const more = boxTall - 135, big = Math.min(2.6, more * .07);
     s.setAttribute('viewBox', '0 0 100 ' + boxTall);
-    h = '<rect width="100" height="44.8" rx="4" fill="#000"/><image id="oled" x="2" y=".9" width="96" height="43"/>'
+    h = '<rect width="100" height="44.8" rx="4" fill="#000"/><rect id="oled" x="2" y=".9" width="96" height="43"/>'
       + `<path d="M7.5 ${70.3 + more * .36}H92.5" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` + tag(50, 70.3 + more * .36, 31, 'BANK SELECT');
     for (let i = 0; i < 4; i++) {
       const x = 13.5 + i * 24.3;
@@ -185,7 +185,6 @@ function oled() {
   enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129;
     if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); g.font = '600 27px Jost, Futura, sans-serif'; T(value, x, 224, Math.min(27, 27 * 114 / Math.max(1, g.measureText(value).width)), '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
   c.setAttribute('aria-label', 'Display: ' + said + (arp && !lxr ? ', ' + ARP[arp] : '') + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
-  $('oled').setAttribute('href', c.toDataURL());
 }
 let fontReady = false;
 document.fonts?.load('600 20px Jost').then(() => { fontReady = true; oled(); }, () => {});
@@ -230,24 +229,30 @@ const put=d=>{new Uint8Array(x.memory.buffer,x.patchBuffer(),d.length).set(d);x.
 return{put,step:x.step,render(l,r,at){const f=new Float32Array(x.memory.buffer,x.render(),256);l.set(f.subarray(0,128),at);r.set(f.subarray(128),at)}}}`;
 const PIECE = 512;
 const workerCode = engineCode + `
-let e,far;onmessage=({data:d})=>{if(d.wasm){e=engine(d.wasm,d.patch);far=d.far;far.onmessage=m=>{for(let n=m.data;n--;){
-const a=new Float32Array(${2 * PIECE + 1}),l=a.subarray(0,${PIECE}),r=a.subarray(${PIECE});for(let i=0;i<${PIECE};i+=128)e.render(l,r,i);a[${2 * PIECE}]=e.step();far.postMessage(a,[a.buffer])}}}else if(e)e.put(d)}`;
+let e,far,last=0;const turns=[],used=[];
+onmessage=({data:d})=>{if(!d.wasm){turns.push([performance.now(),d]);if(turns.length>500)turns.shift();return}
+e=engine(d.wasm,d.patch);far=d.far;far.onmessage=({data:{need,back}})=>{used.push(...back);const now=performance.now();
+for(let i=1;i<=need;i++){let p;while(turns.length&&turns[0][0]<=last+(now-last)*i/need)p=turns.shift()[1];if(p)e.put(p);
+const a=used.pop()||new Float32Array(${2 * PIECE + 1}),l=a.subarray(0,${PIECE}),r=a.subarray(${PIECE});for(let k=0;k<${PIECE};k+=128)e.render(l,r,k);a[${2 * PIECE}]=e.step();far.postMessage(a,[a.buffer])}last=now}}`;
 const processor = engineCode + `
 registerProcessor('drone',class extends AudioWorkletProcessor{constructor(o){super();const p=o.processorOptions;
-Object.assign(this,{wasm:p.wasm,patch:p.patch,ahead:p.ahead,ready:[],asked:0,at:0,on:false,begun:false,waited:0,gain:0,l:0,r:0,step:-1,far:null,near:null});
+Object.assign(this,{wasm:p.wasm,patch:p.patch,ahead:p.ahead,ready:[],asked:0,at:0,on:false,begun:false,waited:0,gain:0,l:0,r:0,step:-1,far:null,near:null,used:[],window:0,low:1e15,before:null,called:0});
 this.port.onmessage=({data:d})=>{if(d.far){this.far=d.far;d.far.onmessage=m=>{this.asked--;this.ready.push(m.data)}}else if(d.alone)this.alone();else{this.patch=d;if(this.near)this.near.put(d)}}}
 turn(n){if(n!==this.step)this.port.postMessage({step:this.step=n})}
 alone(){if(!this.near&&!this.begun){this.near=engine(this.wasm,this.patch);this.port.postMessage(0)}}
-process(i,[o]){const L=o[0],R=o[1]||o[0];if(this.near){this.near.render(L,R,0);this.turn(this.near.step());return true}
-const need=this.ahead-this.ready.length-this.asked;if(this.far&&need>0){this.asked+=need;this.far.postMessage(need)}
+// If the device could not play in time, its clock falls behind the wall clock for good
+watch(){const w=Date.now(),lag=w-currentTime*1000;if(w-this.called>500){this.before=null;this.low=1e15;this.window=w}this.called=w;
+if(lag<this.low)this.low=lag;if(w-this.window>1000){if(this.before!==null&&this.low-this.before>8)this.port.postMessage({late:1});this.before=this.low;this.low=1e15;this.window=w}}
+process(i,[o]){this.watch();const L=o[0],R=o[1]||o[0];if(this.near){this.near.render(L,R,0);this.turn(this.near.step());return true}
+const need=this.ahead-this.ready.length-this.asked;if(this.far&&need>0){this.asked+=need;this.far.postMessage({need,back:this.used},this.used.map(a=>a.buffer));this.used=[]}
 if(!this.on){if(this.ready.length>=this.ahead)this.on=this.begun=true;else if(!this.begun&&++this.waited>1000)this.alone()}
 if(this.on&&!this.ready.length){this.on=false;this.gain=0;this.ahead=Math.min(40,Math.ceil(this.ahead*1.6));this.port.postMessage(this.ahead)}
 if(this.on){const a=this.ready[0],n=this.at;if(!n)this.turn(a[${2 * PIECE}]);for(let k=0;k<128;k++){if(this.gain<1)this.gain=Math.min(1,this.gain+.004);L[k]=a[n+k]*this.gain;R[k]=a[n+k+${PIECE}]*this.gain}
-this.l=L[127];this.r=R[127];this.at+=128;if(this.at>=${PIECE}){this.at=0;this.ready.shift()}}
+this.l=L[127];this.r=R[127];this.at+=128;if(this.at>=${PIECE}){this.at=0;this.used.push(this.ready.shift())}}
 else for(let k=0;k<128;k++){L[k]=this.l*=.98;R[k]=this.r*=.98}
 return true}})`;
-let gaps = 0, ahead = 0;
-function report() { $('gaps').textContent = !ctx ? 'Turn the sound on to see this.' : ahead ? `Prepared ${Math.round(ahead * PIECE / 44.1)} ms ahead. Gaps so far: ${gaps}.` : 'Made on the spot: this browser cannot prepare it ahead.'; }
+let gaps = 0, ahead = 0, late = 0;
+function report() { $('gaps').textContent = !ctx ? 'Turn the sound on to see this.' : ahead ? `Prepared ${Math.round(ahead * PIECE / 44.1)} ms ahead. Gaps: ${gaps}. Interruptions: ${late}.` : `Made on the spot: this browser cannot prepare it ahead. Interruptions: ${late}.`; }
 const patch = () => bytes(ui.patch(), ui.patchSize()).slice(), live = () => bytes(ui.live(), ui.liveSize()).slice();   // live: with the arp
 let send = () => {};
 async function start() {
@@ -258,11 +263,11 @@ async function start() {
     const file = code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
     await ctx.audioWorklet.addModule(file(processor));
     ahead = touch.matches ? 12 : 6;
-    node = new AudioWorkletNode(ctx, 'drone', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, patch: live(), ahead } });
-    node.port.onmessage = ({ data }) => { if (data.step !== undefined) { playing = data.step; light(); oled(); } else { ahead = data; if (ahead) gaps++; } };
     let worker = null;
+    node = new AudioWorkletNode(ctx, 'drone', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, patch: live(), ahead } });
+    node.port.onmessage = ({ data }) => { if (data.step !== undefined) { playing = data.step; light(); oled(); } else if (data.late) late++; else if ((ahead = data)) gaps++; else { worker = null; node.port.postMessage(live()); } };
     const alone = () => { worker = null; ahead = 0; node.port.postMessage({ alone: true }); };
-    send = p => { node.port.postMessage(p); worker?.postMessage(p); };
+    send = p => (worker || node.port).postMessage(p);      // the thread that plays is left alone
     try {
       worker = new Worker(file(workerCode)); worker.onerror = alone;
       const link = new MessageChannel();
@@ -280,22 +285,22 @@ async function start() {
   fader = ctx.createGain(); fader.gain.value = 0;
   node.connect(fader).connect(ctx.destination);
 }
-let fader = null, switching = false;
-function fade(to, seconds) { const g = fader.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + seconds); }
+let fader = null, switching = false, sounding = false, stopTimer = 0;
+function fade(to) { const g = fader.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, .05); }
 async function toggleSound() {
   const b = $('sound');
-  if (switching) return ctx?.state === 'running';
+  if (switching) return sounding;
   switching = true;
+  clearTimeout(stopTimer);
   try {
-    if (ctx?.state === 'running') {
-      // Down to silence first: a phone can go on repeating the last moment it played
-      fade(0, .15); await new Promise(done => setTimeout(done, 300)); await ctx.suspend();
-    } else { if (!ctx) await start(); await ctx.resume(); fade(1, .2); }
-  } catch (e) { ctx = null; }
+    if (sounding) {
+      // Fade first and stop well after: a device plays what it has queued, and can go on repeating the last moment
+      sounding = false; fade(0); stopTimer = setTimeout(() => ctx.suspend(), 1500);
+    } else { if (!ctx) await start(); await ctx.resume(); fade(1); sounding = ctx.state === 'running'; }
+  } catch (e) { ctx = null; sounding = false; }
   switching = false;
-  const on = ctx?.state === 'running';
-  b.textContent = on ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', on);
-  return on;
+  b.textContent = sounding ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', sounding);
+  return sounding;
 }
 $('sound').onclick = toggleSound;
 
@@ -409,7 +414,13 @@ $('reset').onclick = () => {
   set(); changed();
   $('menu').close();
 };
+// Lay the display's canvas over its place in the drawing
+function placeDisplay() {
+  const at = $('oled').getBoundingClientRect(), from = $('band').getBoundingClientRect();
+  Object.assign($('zoom').style, { left: at.left - from.left + 'px', top: at.top - from.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+}
 function scale() {
+  placeDisplay();
   const r = $('size').value === 'real'; $('stage').classList.toggle('real', r);
   const box = unit.getBoundingClientRect(), w = Math.min(box.width, box.height * 275 / tall);
   $('scale').textContent = `The panel is 275 mm wide. Shown at about ${Math.round(w / (275 * 96 / 25.4) * 100)}% of real size.`;
