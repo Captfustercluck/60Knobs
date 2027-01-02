@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=7682ea53aa')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=76f00a936f')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -352,6 +352,11 @@ $('on').onclick = async () => {
 $('full').hidden = !document.fullscreenEnabled;
 $('full').onclick = () => { $('menu').close(); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape'))).catch(() => {}); };
 let sure = 0;
+$('copy').onclick = async () => {
+  const text = '60K:' + pack(live()), done = t => { $('copy').textContent = t; setTimeout(() => $('copy').textContent = 'Copy my settings', 4000); };
+  try { await navigator.clipboard.writeText(text); done('Copied: now paste it'); }
+  catch { const c = $('code'); c.hidden = false; c.value = text; c.focus(); c.select(); done('Copy the text below'); }
+};
 $('erase').onclick = () => {
   if (Date.now() - sure > 4000) { sure = Date.now(); $('erase').textContent = 'Press again to erase all 16'; setTimeout(() => $('erase').textContent = 'Erase my presets', 4000); return; }
   sure = 0; bytes(ui.store(), ui.storeSize()).fill(0); changed(); $('erase').textContent = 'Erased';
