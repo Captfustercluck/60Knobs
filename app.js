@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=02525305e7')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=b429f6c7a7')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -10,7 +10,7 @@ let Y = PRINTED, tall = 143, boxTall = 135, R = 3, F = 3.3;
 const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = 'ABCDEFGH', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 // The arp's patterns, in colors no bank has
 const ARP = ['Arp', ...'up down up/down skip inward pairs build wander scatter random euclid'.split(' ').map(n => 'Arp ' + n)], ARPCOLOR = ['#6a656e', '#20e040', '#ff8c3c', '#00b8ff', '#ff78dc', '#b4a0ff', '#dcdc00', '#ffffa0', '#b0ff00', '#00ffaa', '#70ffff', '#00ccb8'];
-const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Tone', 'Echo', 'Grit', 'Wobble'], ALL = ['Reverb', 'Length', 'Key', 'Filter', 'Drift', 'Volume'];
+const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Echo', 'Grit', 'Tone', 'Wobble'], ALL = ['Reverb', 'Length', 'Key', 'Filter', 'Drift', 'Volume'];
 const VOICE = ['Kick', 'Tom', 'Tom', 'Snare', 'Cymbal', 'Hihat'];
 const LXR = ['FM freq,FM amount,Decay,Modulation,Mod decay,Distortion', 'FM freq,FM amount,Decay,Modulation,Filter freq,Resonance', 'Coarse,FM amount,Decay,Modulation,Filter freq,Resonance',
   'Coarse,Osc/noise,Decay,Modulation,Filter freq,Resonance', 'Coarse,Attack,Decay,Slope,Filter freq,Resonance', 'Coarse,Close decay,Open decay,Slope,Filter freq,Resonance']
@@ -484,4 +484,4 @@ $('cover').showModal();
 let wasTablet = tablet.matches;
 const sizer = new ResizeObserver(() => { const [a, b] = room(); if (!drag && (a !== tall || b !== boxTall || wasTablet !== tablet.matches)) { wasTablet = tablet.matches; build(); } scale(); });
 sizer.observe($('wrap')); sizer.observe($('band'));
-setInterval(() => { if (drag && !lxr) ui.hold(now()); ui.tick(now()); draw(); oled(); if ($('menu').open) report(); }, 200);
+setInterval(() => { if (drag && !lxr) ui.hold(now()); const bent = ui.bending(); ui.tick(now()); if (bent && !ui.bending()) changed(); draw(); oled(); if ($('menu').open) report(); }, 200);
