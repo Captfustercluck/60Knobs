@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=76f00a936f')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=8e4ffb3502')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -7,7 +7,7 @@ const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PR
 const touch = matchMedia('(pointer: coarse)'), tablet = matchMedia('(min-height: 501px) and (orientation: landscape) and (pointer: coarse)');
 let Y = PRINTED, tall = 143, boxTall = 135, R = 3, F = 3.3;
 
-const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = 'ABCDEFGH', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = '12345678', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 // The arp's patterns, in colors no bank has
 const ARP = ['Arp', ...'up down up/down skip inward pairs build wander scatter random euclid'.split(' ').map(n => 'Arp ' + n)], ARPCOLOR = ['#6a656e', '#20e040', '#ff8c3c', '#00b8ff', '#ff78dc', '#b4a0ff', '#dcdc00', '#ffffa0', '#b0ff00', '#00ffaa', '#70ffff', '#00ccb8'];
 const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Echo', 'Grit', 'Tone', 'Wobble'], ALL = ['Reverb', 'Length', 'Key', 'Filter', 'Drift', 'Volume'];
@@ -139,7 +139,7 @@ function oled() {
   const N = ui.number, mode = N(0, 0), bank = N(1, 0), E = [0, 1, 2, 3], touched = str(2), message = lxr ? '' : str(4);
   let enc = E.map(i => [str(0, i), str(1, i), N(2, i)]);
   if (lxr) enc = [['Channel', '' + channel, -1], ['', '', -1], ['', '', -1], ['Volume', '' + PCT(ui.value(59)), ui.value(59)]];
-  const key = JSON.stringify([N(14, 0), N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), fontReady, playing]);
+  const key = JSON.stringify([ui.solo(), N(14, 0), N(15, 0), lxr, lxrKnob, lxr && pos[lxrKnob], mode, bank, touched, str(3), N(3, 0), N(4, 0), N(5, 0), message, enc, N(6, 0), pack(patch()), fontReady, playing]);
   if (key === shown) return;
   shown = key; lastOled = performance.now();
   const c = $('zoom'), g = c.getContext('2d');
@@ -148,7 +148,8 @@ function oled() {
   g.fillStyle = '#000'; g.fillRect(0, 0, 536, 240);
   let said;
   const arp = N(14, 0);
-  if (!lxr && N(15, 0) && mode !== 2) T('Voices on', 14, 19, 19, '#fff');
+  if (!lxr && N(15, 0) && mode !== 2) T('Voices on', ui.solo() < 0 ? 14 : 90, 19, 19, '#fff');
+  if (!lxr && ui.solo() >= 0) T('Solo ' + ABC[ui.solo()], 14, 20, 21, COLOR[ui.solo()], 'left', 700);
   if (!lxr) T(ARP[arp], 526, 21, 23, ARPCOLOR[arp], 'right', arp ? 700 : 500);
   if (lxr) {
     const v = Math.min(127, pos[lxrKnob] * 1023 / 1000 >> 3), n = lxrKnob % 10 === 8, val = n ? v * 11 / 127 | 0 : v;
@@ -170,7 +171,7 @@ function oled() {
     // Eight banks, four bars each: the voices as they sound now, with the bank's note above
     const tuning = mode === 2;
     said = tuning ? 'Voices, bank ' + ABC[bank] : bank < 0 ? 'Home' : 'Bank ' + ABC[bank];
-    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, lit = arp && playing >= 0 && bank < 0 ? playing >> b & 1 : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
+    [...ABC].forEach((name, b) => { const x = 14 + b * 64.5, lit = ui.solo() >= 0 ? b === ui.solo() : arp && playing >= 0 && bank < 0 ? playing >> b & 1 : bank < 0 || bank === b, note = Math.round(N(13, b) / 100);
       g.globalAlpha = lit ? 1 : .45;
       if (bank === b) { g.fillStyle = '#2c2a2e'; g.fillRect(x - 5, 24, 62, 142); }
       T(name, x, 48, 25, COLOR[b], 'left', 600); const n = NOTES[note % 12] + (note / 12 - 1 | 0); T(n, x + 53, 48, n.length > 3 ? 14 : n.length > 2 ? 16 : 19, '#bbb', 'right');
@@ -196,10 +197,11 @@ const put = (el, name, v) => { v = String(v); if (el.getAttribute(name) !== v) e
 // A bank's button, the ring around its column and the tag on it take its color while it is open or has its turn in the arp
 function light() {
   ui.look();
-  const chosen = lxr ? -1 : ui.number(1, 0), turn = lxr || !ui.number(14, 0) ? -1 : playing;
+  const solo = lxr ? -1 : ui.solo(), chosen = lxr ? -1 : solo >= 0 ? solo : ui.number(1, 0), turn = lxr || !ui.number(14, 0) ? -1 : playing;
   for (let b = 0; b < 8; b++) {
     const on = b === chosen || (turn >= 0 && !!(turn >> b & 1));
-    put(document.querySelector(`#bank${b} .cap`), 'fill', on ? COLOR[b] : '#e9e4dd');
+    const cap = document.querySelector(`#bank${b} .cap`);
+    put(cap, 'fill', on ? COLOR[b] : '#e9e4dd');
     $('glows').children[b]?.classList.toggle('on', on);
   }
 }
@@ -392,6 +394,24 @@ function press(id) {
   if (id === 'presetsB') ui.presetsButton(now()); else if (id === 'voicesB') ui.voicesButton(now()); else ui.bankButton(+id[4], now());
   changed();
 }
+
+// Keys 1-8 are the bank buttons. Held, the bank plays alone until the key is let go, and the mouse is free for the knobs.
+// A tap acts when the key comes up, so a hold does not open and close the page on the way
+const HOLD_MS = 700, keyed = {};
+function solo(b) { if (!lxr && ui.solo() !== b) { ui.setSolo(b, now()); changed(); } }
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const b = '12345678'.indexOf(e.key);
+  if (b < 0 || e.repeat || keyed[b]) return;
+  keyed[b] = setTimeout(() => { keyed[b] = -1; solo(b); }, HOLD_MS);
+});
+addEventListener('keyup', e => {
+  const b = '12345678'.indexOf(e.key), t = keyed[b];
+  if (b < 0 || !t) return;
+  delete keyed[b];
+  if (t !== -1) { clearTimeout(t); press('bank' + b); } else if (ui.solo() === b) solo(-1);
+});
+addEventListener('blur', () => { for (const b in keyed) { clearTimeout(keyed[b]); delete keyed[b]; } solo(-1); });
 
 // Pixels of drag for one step: far for a list of choices, short for a level
 function stepOf(i) { ui.look(); const mode = ui.number(0, 0); return lxr ? (i ? 12 : 30) : mode === 0 && i === 3 ? (str(0, 3) === 'Swing' ? 12 : 5) : ((mode === 0 && i < 2) || mode === 3 || (mode === 1 && i % 3 === 0)) ? 34 : 12; }
