@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const wasm = new Uint8Array(await (await fetch('drone.wasm?v=daccee12f3')).arrayBuffer()), PCT = v => Math.round(v / 10);
+const wasm = new Uint8Array(await (await fetch('drone.wasm?v=0e5bd588bd')).arrayBuffer()), PCT = v => Math.round(v / 10);
 const env = { expf: Math.exp, exp2f: x => 2 ** x, tanf: Math.tan, powf: Math.pow };
 const X = [17.5, 44.1, 70.7, 97.3, 123.9, 150.5, 177.1, 203.6, 230.1, 256.9], PRINTED = [19.25, 40.65, 62.15, 83.55, 104.75, 126.15];
 
@@ -9,7 +9,7 @@ let Y = PRINTED, tall = 143, boxTall = 135, R = 3, F = 3.3;
 
 const COLOR = ['#ffb27d', '#8cc4ff', '#ff9db2', '#cfe08a', '#e3b4ff', '#7fe0cf', '#ffd76a', '#b9c4ff'], ABC = 'ABCDEFGH', NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 // The arp's patterns, in colors no bank has
-const ARP = ['Arp', ...'up down up/down skip inward pairs build wander scatter random'.split(' ').map(n => 'Arp ' + n)], ARPCOLOR = ['#6a656e', '#00c853', '#ff2a45', '#3f7bff', '#ff3bd4', '#9a5bff', '#c0692e', '#ffea00', '#ff8a00', '#c6ff00', '#00e5ff'];
+const ARP = ['Arp', ...'up down up/down skip inward pairs build euclid wander scatter random'.split(' ').map(n => 'Arp ' + n)], ARPCOLOR = ['#6a656e', '#00c853', '#ff2a45', '#3f7bff', '#ff3bd4', '#9a5bff', '#c0692e', '#ffea00', '#00a896', '#ff8a00', '#c6ff00', '#00e5ff'];
 const SHAPE = ['Pitch', 'Spread', 'Shape', 'Filter', 'Motion', 'Level'], TAPE = ['Time', 'Repeats', 'Grit', 'Wobble', 'Tone', 'Echo'], ALL = ['Reverb', 'Length', 'Key', 'Filter', 'Drift', 'Volume'];
 const VOICE = ['Kick', 'Tom', 'Tom', 'Snare', 'Cymbal', 'Hihat'];
 const LXR = ['FM freq,FM amount,Decay,Modulation,Mod decay,Distortion', 'FM freq,FM amount,Decay,Modulation,Filter freq,Resonance', 'Coarse,FM amount,Decay,Modulation,Filter freq,Resonance',
@@ -181,7 +181,7 @@ function oled() {
   if (message) { g.fillStyle = '#fff'; g.fillRect(0, 126, 536, 40); T(message, 268, 154, 25, '#000', 'center', 600); said = message; }
   g.fillStyle = '#3a373d'; g.fillRect(0, 172, 536, 2);
   // Home and bank screens share one row of legends, always in the same places: lit when the knob has that job
-  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], ['Tempo', 'Swing']] : null;
+  const legends = !lxr && mode < 2 ? [['Scale', 'Osc'], ['Speed', 'Echo'], ['Fade', 'Width'], mode === 1 && enc[3][0] ? ['Hits', 'Steps'] : ['Tempo', 'Swing']] : null;
   enc.forEach(([name, value, amount], i) => { const x = 14 + i * 129;
     if (legends) legends[i].forEach((t, n) => T(t, x + n * 62, 194, 19, t === name ? '#fff' : '#6a656e')); else T(name, x, 194, 19, '#bbb'); g.font = '600 27px Jost, Futura, sans-serif'; T(value, x, 224, Math.min(27, 27 * 114 / Math.max(1, g.measureText(value).width)), '#fff', 'left', 600); if (amount >= 0) bar(x, 231, 116, 5, amount, '#fff'); });
   c.setAttribute('aria-label', 'Display: ' + said + (arp && !lxr ? ', ' + ARP[arp] : '') + '. ' + enc.filter(e => e[0]).map(e => e[0] + ' ' + e[1]).join(', '));
